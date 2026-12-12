@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 130" role="img" aria-label="QuestCrush"><g transform="translate(4 10) scale(1) rotate(-8 60 52)">
+  <path d="M60 104 C 20 78 0 56 0 32 C 0 12 16 0 32 0 C 44 0 54 6 60 18 C 66 6 76 0 88 0 C 104 0 120 12 120 32 C 120 56 100 78 60 104 Z" transform="translate(7 7)" fill="#1B1464"/>
+  <path d="M60 104 C 20 78 0 56 0 32 C 0 12 16 0 32 0 C 44 0 54 6 60 18 C 66 6 76 0 88 0 C 104 0 120 12 120 32 C 120 56 100 78 60 104 Z" fill="#FF2E88" stroke="#1B1464" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M22 26 C 24 16 32 12 40 13" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity=".85"/>
+  <path d="M60 26 L67 44 L86 46 L72 58 L76 77 L60 67 L44 77 L48 58 L34 46 L53 44 Z" fill="#FFE600" stroke="#1B1464" stroke-width="5" stroke-linejoin="round"/>
+</g></svg>
