@@ -21,6 +21,7 @@
   .display { font-family:"Archivo Black", Inter, sans-serif; letter-spacing:-0.01em; }
   header.top { display:flex; justify-content:space-between; align-items:center; padding:14px 20px; gap:12px; border-bottom:1px solid var(--line); position:sticky; top:0; background:rgba(255,255,255,.94); backdrop-filter:blur(8px); z-index:20; }
   .brand { display:flex; align-items:center; text-decoration:none; }
+  .brand svg { height:34px; width:auto; }
   nav.tabs { display:flex; gap:4px; align-items:center; flex-wrap:wrap; }
   nav.tabs a, nav.tabs button { text-decoration:none; color:var(--muted); background:none; border:0; padding:8px 12px; border-radius:999px; font-size:14px; font-weight:600; }
   nav.tabs a.on { background:var(--navy); color:#fff; }
@@ -125,7 +126,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  sendEmailVerification, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  sendEmailVerification, sendPasswordResetEmail, signOut, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc, query, where, orderBy, limit,
   onSnapshot, serverTimestamp, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -283,6 +284,25 @@ function legalPage(kind) {
 }
 
 // ---------- auth ----------
+const COUNTRIES = [["PH","Philippines","63"],["SG","Singapore","65"],["MY","Malaysia","60"],["ID","Indonesia","62"],["TH","Thailand","66"],["VN","Vietnam","84"],["KH","Cambodia","855"],["MM","Myanmar","95"],["BN","Brunei","673"],["HK","Hong Kong","852"],["TW","Taiwan","886"],["CN","China","86"],["JP","Japan","81"],["KR","South Korea","82"],["IN","India","91"],["PK","Pakistan","92"],["BD","Bangladesh","880"],["LK","Sri Lanka","94"],["AU","Australia","61"],["NZ","New Zealand","64"],["AE","United Arab Emirates","971"],["SA","Saudi Arabia","966"],["QA","Qatar","974"],["KW","Kuwait","965"],["TR","Turkey","90"],["IL","Israel","972"],["EG","Egypt","20"],["NG","Nigeria","234"],["KE","Kenya","254"],["ZA","South Africa","27"],["GB","United Kingdom","44"],["IE","Ireland","353"],["ES","Spain","34"],["PT","Portugal","351"],["FR","France","33"],["DE","Germany","49"],["IT","Italy","39"],["NL","Netherlands","31"],["BE","Belgium","32"],["CH","Switzerland","41"],["AT","Austria","43"],["SE","Sweden","46"],["NO","Norway","47"],["DK","Denmark","45"],["FI","Finland","358"],["PL","Poland","48"],["US","United States","1"],["CA","Canada","1"],["MX","Mexico","52"],["BR","Brazil","55"],["AR","Argentina","54"],["CL","Chile","56"],["CO","Colombia","57"],["PE","Peru","51"]];
+const countryName = code => (COUNTRIES.find(c => c[0] === code) || [, code])[1];
+const guessCountry = () => { const m = (navigator.language || "").match(/-([A-Z]{2})$/i); const c = m && m[1].toUpperCase(); return COUNTRIES.some(x => x[0] === c) ? c : ""; };
+function countryCode(p) { if (p.countryCode) return p.countryCode; const byName = COUNTRIES.find(c => c[1].toLowerCase() === String(p.country || "").trim().toLowerCase()); return byName ? byName[0] : ""; }
+const googleBtn = label => `<button type="button" class="btn white" id="gbtn" style="width:100%"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> ${label}</button>`;
+function wireGoogle(role, msgId) {
+  const b = document.getElementById("gbtn"); if (!b) return;
+  b.onclick = async () => {
+    try {
+      if (role) sessionStorage.setItem("qc-role", role);
+      setMsg(msgId, "Opening Google…");
+      await signInWithPopup(auth, new GoogleAuthProvider());
+      setMsg(msgId, "");
+    } catch (err) {
+      const c = err?.code || "";
+      setMsg(msgId, c.includes("popup-closed") || c.includes("cancelled-popup") ? "" : c.includes("account-exists-with-different-credential") ? "That email already has a password account. Log in with your password." : c.includes("popup-blocked") ? "Your browser blocked the Google window. Allow pop-ups and try again." : nice(err), !c.includes("popup-closed"));
+    }
+  };
+}
 function signupPage(role) {
   role = role === "brand" ? "brand" : "creator";
   $view.innerHTML = `<div class="auth stack">
@@ -292,6 +312,7 @@ function signupPage(role) {
       <button class="card ${role === "brand" ? "on" : ""}" data-role="brand"><h3>I'm a brand</h3><p class="small muted">Find creators who already like you.</p></button>
     </div>
     ${pendingRef() ? `<p class="chip yellow">You were invited. Joining gives the person who invited you extra crushes.</p>` : ""}
+    ${role === "creator" ? `${googleBtn("Sign up with Google")}<p class="small muted" style="text-align:center;margin:0">or with email</p>` : ""}
     <form id="f" class="stack">
       <div><label for="em">Email</label><input id="em" type="email" autocomplete="email" required></div>
       <div><label for="pw">Password</label><input id="pw" type="password" minlength="8" autocomplete="new-password" required></div>
@@ -302,6 +323,7 @@ function signupPage(role) {
     <p class="small">Already have an account? <a class="link" href="#/login">Log in</a></p>
   </div>`;
   $view.querySelectorAll("[data-role]").forEach(b => b.onclick = () => { location.hash = "#/signup/" + b.dataset.role; });
+  wireGoogle("creator", "m");
   document.getElementById("f").onsubmit = async e => {
     e.preventDefault(); setMsg("m", "Creating your account…");
     try {
@@ -320,6 +342,7 @@ function loginPage(mode) {
   const reset = mode === "reset";
   $view.innerHTML = `<div class="auth stack">
     <h1 style="font-size:40px">${reset ? "Reset password" : "Welcome back"}</h1>
+    ${reset ? "" : `${googleBtn("Continue with Google")}<p class="small muted" style="text-align:center;margin:0">or with email</p>`}
     <form id="f" class="stack">
       <div><label for="em">Email</label><input id="em" type="email" autocomplete="email" required></div>
       ${reset ? "" : `<div><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required></div>`}
@@ -328,6 +351,7 @@ function loginPage(mode) {
     </form>
     <p class="small">${reset ? `<a class="link" href="#/login">Back to log in</a>` : `<a class="link" href="#/reset">Forgot password?</a> · New here? <a class="link" href="#/signup">Join</a>`}</p>
   </div>`;
+  wireGoogle(null, "m");
   document.getElementById("f").onsubmit = async e => {
     e.preventDefault();
     const em = document.getElementById("em").value.trim();
@@ -368,10 +392,15 @@ function profileForm(p, role, isNew) {
         <div><label>${brand ? "Website" : "Main handle"}</label><input id="p_handle" value="${esc(p.handle)}" maxlength="80" placeholder="${brand ? "https://yourbrand.com" : "@yourhandle"}"></div>
       </div>
       <div class="two">
-        <div><label>${brand ? "Category" : "Country"}</label><input id="p_cat" value="${esc(brand ? p.category : p.country)}" maxlength="40" placeholder="${brand ? "e.g. Skincare" : "e.g. Philippines"}"></div>
+        <div><label for="p_cc">Country</label><select id="p_cc" required><option value="">Select your country</option>${COUNTRIES.map(([c, n, d]) => `<option value="${c}" data-dial="${d}"${(countryCode(p) || (isNew ? guessCountry() : "")) === c ? " selected" : ""}>${n}</option>`).join("")}</select></div>
+        <div><label for="p_phone">Mobile number</label>
+          <div class="row" style="gap:8px;flex-wrap:nowrap"><span class="chip" id="p_dial" style="margin:0;min-width:64px;justify-content:center">+</span><input id="p_phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="917 123 4567" value="${esc(p._phone || "")}" required style="flex:1;min-width:0"></div>
+          <p class="small muted" style="margin-top:6px">Private. Never shown on your profile.</p></div>
+      </div>
+      <div class="two">
+        ${brand ? `<div><label>Category</label><input id="p_cat" value="${esc(p.category)}" maxlength="40" placeholder="e.g. Skincare"></div>` : ""}
         <div><label>Photo or logo link (optional)</label><input id="p_photo" value="${esc(p.photo)}" placeholder="https://…" maxlength="300"></div>
       </div>
-      ${brand ? `<div><label>Country</label><input id="p_country" value="${esc(p.country)}" maxlength="40" placeholder="e.g. Philippines"></div>` : ""}
       <div><label>${brand ? "About the brand and what you're looking for" : "About you and the content you make"}</label><textarea id="p_bio" maxlength="600">${esc(p.bio)}</textarea></div>
       <div><label>${brand ? "Niches you want creators in" : "Your niches"}</label>
         <div>${NICHES.map(n => `<label class="chip" style="cursor:pointer;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="niche" value="${n}" style="width:auto"${(p.niches || []).includes(n) ? " checked" : ""}> ${n}</label>`).join("")}</div>
@@ -404,13 +433,29 @@ function readProfileForm(role) {
   const brand = role === "brand";
   return {
     role, name: v("p_name"), handle: v("p_handle"), photo: v("p_photo"), bio: v("p_bio"),
-    category: brand ? v("p_cat") : "", country: brand ? v("p_country") : v("p_cat"),
+    category: brand ? v("p_cat") : "", countryCode: v("p_cc"), country: countryName(v("p_cc")),
     niches, platforms,
     priceMin: Number(v("p_min")) || 0, priceMax: Number(v("p_max")) || 0,
     pastPartners: v("p_partners").split(",").map(s => s.trim()).filter(Boolean).slice(0, 20),
     updatedAt: serverTimestamp()
   };
 }
+function wireContact() {
+  const sel = document.getElementById("p_cc"), dial = document.getElementById("p_dial"); if (!sel) return;
+  const upd = () => { dial.textContent = "+" + (sel.selectedOptions[0]?.dataset.dial || ""); };
+  sel.addEventListener("change", upd); upd();
+}
+function readContact() {
+  const sel = document.getElementById("p_cc");
+  const dialCode = sel.selectedOptions[0]?.dataset.dial || "";
+  let digits = (document.getElementById("p_phone").value || "").replace(/\D/g, "");
+  if (digits.startsWith(dialCode) && digits.length > dialCode.length + 6) digits = digits.slice(dialCode.length);
+  digits = digits.replace(/^0+/, "");
+  if (!sel.value) throw new Error("Pick your country.");
+  if (digits.length < 6 || digits.length > 13) throw new Error("Enter a valid mobile number.");
+  return { phone: "+" + dialCode + digits, countryCode: sel.value, updatedAt: serverTimestamp() };
+}
+const saveContact = c => setDoc(doc(db, "users", me.uid, "private", "contact"), c);
 function wireScorePreview(role) {
   const out = document.getElementById("scorePreview"); if (!out || role !== "creator") return;
   const upd = () => { const sc = scoreOf(readProfileForm(role)); out.innerHTML = `Your profile score: <b>★ ${sc.total}</b> (${sc.tier}). Reach ${sc.reach}/70 · platforms linked ${sc.breadth}/15 · profile ${sc.complete}/15`; };
@@ -425,23 +470,28 @@ function onboarding() {
     $view.querySelectorAll("[data-role]").forEach(b => b.onclick = () => { sessionStorage.setItem("qc-role", b.dataset.role); onboarding(); });
     return;
   }
-  $view.innerHTML = profileForm({}, role, true); wireVerify(); wireScorePreview(role);
+  $view.innerHTML = profileForm({}, role, true); wireVerify(); wireScorePreview(role); wireContact();
   document.getElementById("pf").onsubmit = async e => {
     e.preventDefault(); setMsg("pm", "Saving…");
     try {
+      const contact = readContact();
       const data = { ...readProfileForm(role), createdAt: serverTimestamp() };
       const ref = pendingRef();
       if (ref && ref !== me.uid) data.referredBy = ref;
       await setDoc(doc(db, "users", me.uid), data);
+      await saveContact(contact);
       profile = data; renderNav(); location.hash = "#/quests";
     } catch (err) { setMsg("pm", nice(err), true); }
   };
 }
 async function editProfile() {
-  $view.innerHTML = profileForm(profile, profile.role, false) + `<p class="small" style="margin-top:20px"><a class="link" href="#/u/${me.uid}">See your public profile</a></p>`; wireVerify(); wireScorePreview(profile.role);
+  let contact = {}; try { const c = await getDoc(doc(db, "users", me.uid, "private", "contact")); contact = c.exists() ? c.data() : {}; } catch {}
+  const dialOf = cc => (COUNTRIES.find(x => x[0] === cc) || [])[2] || "";
+  const local = contact.phone ? contact.phone.replace("+" + dialOf(contact.countryCode), "") : "";
+  $view.innerHTML = profileForm({ ...profile, _phone: local }, profile.role, false) + `<p class="small" style="margin-top:20px"><a class="link" href="#/u/${me.uid}">See your public profile</a></p>`; wireVerify(); wireScorePreview(profile.role); wireContact();
   document.getElementById("pf").onsubmit = async e => {
     e.preventDefault(); setMsg("pm", "Saving…");
-    try { const data = readProfileForm(profile.role); await updateDoc(doc(db, "users", me.uid), data); profile = { ...profile, ...data }; setMsg("pm", "Saved."); }
+    try { const c = readContact(); const data = readProfileForm(profile.role); await updateDoc(doc(db, "users", me.uid), data); await saveContact(c); profile = { ...profile, ...data }; setMsg("pm", "Saved."); }
     catch (err) { setMsg("pm", nice(err), true); }
   };
 }
