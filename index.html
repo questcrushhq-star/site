@@ -121,7 +121,7 @@
 <main id="view"><p class="muted">Loading…</p></main>
 <footer class="bottom">
   <span>&copy; <span id="yr">2026</span> QuestCrush</span>
-  <span><a href="#/about">About</a> · <a href="#/active/brands">Active brands</a> · <a href="#/active/creators">Active creators</a> · <a href="#/how">How it works</a> · <a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a> · <a href="mailto:hello@questcrush.com">hello@questcrush.com</a></span>
+  <span><a href="#/about">About</a> · <a href="#/active/brands">Active brands</a> · <a href="#/active/creators">Active creators</a> · <a href="#/how">How it works</a> · <a href="#/pricing">Plans</a> · <a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a> · <a href="mailto:hello@questcrush.com">hello@questcrush.com</a></span>
 </footer>
 <div id="modal"></div>
 
@@ -560,7 +560,8 @@ async function editProfile() {
   const dialOf = cc => (COUNTRIES.find(x => x[0] === cc) || [])[2] || "";
   const local = contact.phone ? contact.phone.replace("+" + dialOf(contact.countryCode), "") : "";
   const viewers = await viewersCard();
-  $view.innerHTML = viewers + profileForm({ ...profile, _phone: local }, profile.role, false) + `<p class="small" style="margin-top:20px"><a class="link" href="#/u/${me.uid}">See your public profile</a></p>`; wireVerify(); wireScorePreview(profile.role); wireContact(); wirePhoto();
+  const plan = await planCard();
+  $view.innerHTML = plan + viewers + profileForm({ ...profile, _phone: local }, profile.role, false) + `<p class="small" style="margin-top:20px"><a class="link" href="#/u/${me.uid}">See your public profile</a></p>`; wireVerify(); wireScorePreview(profile.role); wireContact(); wirePhoto(); wireUpgrade();
   document.getElementById("pf").onsubmit = async e => {
     e.preventDefault(); setMsg("pm", "Saving…");
     try { const c = readContact(); const data = readProfileForm(profile.role); checkProfile(data);
@@ -586,7 +587,7 @@ function cardInfo(p, id) {
   const brand = p.role === "brand";
   const price = p.priceMin || p.priceMax ? `$${fmtNum(p.priceMin)}${p.priceMax ? "–$" + fmtNum(p.priceMax) : "+"}` : "";
   return `
-    <div class="row" style="justify-content:space-between"><span class="badge ${brand ? "brand" : ""}">${brand ? "Brand" : "Creator"}</span><span class="small muted">${esc(p.country || "")}</span></div>
+    <div class="row" style="justify-content:space-between"><span class="row" style="gap:6px"><span class="badge ${brand ? "brand" : ""}">${brand ? "Brand" : "Creator"}</span>${p._pro ? proBadge : ""}</span><span class="small muted">${esc(p.country || "")}</span></div>
     <h2 style="margin-top:8px">${esc(p.name)}</h2>
     ${p.businessSubmitted ? `<div style="margin-top:6px"><span class="chip">Business registration on file</span></div>` : ""}
     ${p.managedBy ? `<div style="margin-top:6px"><span class="chip teal">Managed by ${esc(p.managedByName || "an agency")}</span></div>` : ""}
@@ -760,6 +761,7 @@ async function profilePage(uid) {
   } catch {}
   const isMe = me && uid === me.uid;
   const brand = p.role === "brand";
+  if (brand) p._pro = (await loadPlan(uid)) === "pro";
   if (!isMe) recordView(uid);
   let canInvite = false;
   if (!isMe && profile && profile.role === "creator" && profile.guildId && p.role === "creator" && !p.guildId) {
@@ -1059,6 +1061,8 @@ function aboutPage() {
       <div class="card pad"><h3>AI reporting for brands</h3><p class="muted" style="margin-top:6px">A plain-language read of every ripple report: which creators and cohorts drove the views and engagement, where people dropped off between impression and view, and what to change in your next quest.</p></div>
       <div class="card pad"><h3>AI match recommendations</h3><p class="muted" style="margin-top:6px">Suggested creators for brands and brands for creators, based on overlapping cohorts, past partners, content style and how similar matches have performed, so your daily crushes go where they're most likely to land.</p></div>
     </div>
+    <h2 class="display" style="font-size:32px;margin-top:20px">Plans</h2>
+    <p class="muted">Creators use QuestCrush free. Brands start free with one live quest at a time, and upgrade to Pro for unlimited quests, guild quests, the organic vs media-backed report, CSV export and a Pro badge. <a class="link" href="#/pricing">Compare plans</a></p>
     <p class="row"><a class="btn" href="#/signup/creator">I'm a creator</a><a class="btn teal" href="#/signup/brand">I'm a brand</a></p>
   </div>
   <style>.dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--navy);vertical-align:-1px;margin-right:2px}@media (max-width:700px){ .pp{ grid-template-columns:1fr !important; } }</style>`;
@@ -1072,10 +1076,12 @@ async function recordView(uid) {
 async function viewersCard() {
   let list = [];
   try { const s = await getDocs(query(collection(db, "users", me.uid, "views"), orderBy("at", "desc"), limit(30))); list = s.docs.map(d => ({ id: d.id, ...d.data() })); } catch {}
+  const gated = profile.role === "brand" && !isPro();
   const ago = t => { const ms = Date.now() - (t?.toMillis?.() || Date.now()); const m = Math.floor(ms / 6e4); return m < 60 ? `${Math.max(1, m)}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`; };
   return `<div class="card pad" style="max-width:720px;margin-bottom:22px">
     <div class="row" style="justify-content:space-between"><h3>Who viewed your profile</h3><span class="chip">${list.length}${list.length === 30 ? "+" : ""}</span></div>
-    <div style="margin-top:10px">${list.length ? list.map(v => `<a class="chip ${v.role === "brand" ? "teal" : "yellow"}" href="#/u/${v.id}" style="text-decoration:none">${esc(v.name || "Member")} · ${v.role === "brand" ? "Brand" : "Creator"} · ${ago(v.at)}</a>`).join("") : `<p class="small muted">No views yet. A complete profile with every platform linked gets found more.</p>`}</div></div>`;
+    <div style="margin-top:10px">${list.length ? list.slice(0, gated ? FREE_VIEWERS : 30).map(v => `<a class="chip ${v.role === "brand" ? "teal" : "yellow"}" href="#/u/${v.id}" style="text-decoration:none">${esc(v.name || "Member")} · ${v.role === "brand" ? "Brand" : "Creator"} · ${ago(v.at)}</a>`).join("") : `<p class="small muted">No views yet. A complete profile with every platform linked gets found more.</p>`}</div>
+    ${gated && list.length > FREE_VIEWERS ? `<p class="small" style="margin-top:8px">${list.length - FREE_VIEWERS}${list.length === 30 ? "+" : ""} more viewed your profile. <button class="link" data-upg="1">Upgrade to Pro to see everyone</button></p>` : ""}</div>`;
 }
 
 // ---------- brand quests ----------
@@ -1137,6 +1143,17 @@ async function newQuest(gid) {
   if (profile.role !== "brand") { location.hash = "#/quests"; return; }
   let guild = null;
   if (gid) { try { const gs = await getDoc(doc(db, "guilds", gid)); if (gs.exists()) guild = { id: gid, ...gs.data() }; } catch {} }
+  if (!isPro()) {
+    let liveCount = 0;
+    if (!guild) { try { const ls = await getDocs(query(collection(db, "quests"), where("brandId", "==", me.uid))); liveCount = ls.docs.map(d => d.data()).filter(q => !q.closed && q.endDate >= isoToday()).length; } catch {} }
+    if (guild || liveCount >= FREE_LIVE_QUESTS) {
+      $view.innerHTML = `<div style="max-width:720px"><h1 style="font-size:40px">${guild ? `Pitch a quest to ${esc(guild.name)}` : "New quest"}</h1><div style="margin-top:18px">${guild
+        ? upsell("Guild quests are a Pro feature", "Upgrade to pitch quests directly to a guild's members.")
+        : upsell(`Free brands can run ${FREE_LIVE_QUESTS} live quest at a time`, "Close or finish your current quest, or upgrade to Pro for unlimited live quests.")}</div>
+        <p><a class="link" href="#/quests">Back to your quests</a></p></div>`;
+      wireUpgrade(); return;
+    }
+  }
   $view.innerHTML = `${verifyBanner()}<h1 style="font-size:40px">${guild ? `Pitch a quest to ${esc(guild.name)}` : "New quest"}</h1>
     <p class="muted">${guild ? "Only members of this guild can see it in their list and join." : "Creators see everything below before they join."}</p>${questForm()}`; wireVerify();
   document.getElementById("qf").onsubmit = async e => {
@@ -1157,9 +1174,10 @@ async function questPage(id) {
   if (!s.exists()) { $view.innerHTML = `<p class="muted">Quest not found. <a class="link" href="#/quests">Back to quests</a></p>`; return; }
   const q = { id, ...s.data() };
   const owner = q.brandId === me.uid;
+  const brandPro = (await loadPlan(q.brandId)) === "pro";
   const info = `
     <div class="row" style="justify-content:space-between"><h1 style="font-size:38px">${esc(q.title)}</h1><span class="row" style="gap:6px">${q.guildId ? `<a class="chip teal" style="margin:0;text-decoration:none" href="#/g/${q.guildId}">Guild quest: ${esc(q.guildName)}</a>` : ""}${statusChip(q)}</span></div>
-    <p class="muted" style="margin-top:4px">By <a class="link" href="#/u/${q.brandId}">${esc(q.brandName)}</a> · ${esc(q.startDate)} to ${esc(q.endDate)}${q.budget ? ` · budget USD ${Number(q.budget).toLocaleString()}` : ""}</p>
+    <p class="muted" style="margin-top:4px">By <a class="link" href="#/u/${q.brandId}">${esc(q.brandName)}</a>${brandPro ? " " + proBadge : ""} · ${esc(q.startDate)} to ${esc(q.endDate)}${q.budget ? ` · budget USD ${Number(q.budget).toLocaleString()}` : ""}</p>
     <div style="margin-top:8px">${(q.platforms || []).map(k => `<span class="chip">${esc((PLATFORMS.find(p => p[0] === k) || [, k])[1])}</span>`).join("")}${(q.niches || []).map(n => `<span class="chip yellow">${esc(n)}</span>`).join("")}</div>
     <div class="card pad" style="margin-top:18px"><h3>About the product</h3><p style="margin-top:6px;white-space:pre-wrap">${esc(q.product)}</p></div>
     <div class="card pad" style="margin-top:14px"><h3>Quest details</h3><p style="margin-top:6px;white-space:pre-wrap">${esc(q.details)}</p>
@@ -1235,7 +1253,7 @@ async function questOwnerView(q, info) {
   const pct = (a, b) => b ? (a / b * 100).toFixed(1) + "%" : "–";
   $view.innerHTML = `<div style="max-width:900px">
     <div class="card pad" style="margin-bottom:22px">
-      <div class="row" style="justify-content:space-between"><h2 class="display" style="font-size:28px">Ripple report</h2><span class="chip">${es.length} creator${es.length === 1 ? "" : "s"} joined</span></div>
+      <div class="row" style="justify-content:space-between"><h2 class="display" style="font-size:28px">Ripple report</h2><span class="row" style="gap:6px"><span class="chip" style="margin:0">${es.length} creator${es.length === 1 ? "" : "s"} joined</span>${es.length ? `<button class="btn small white" id="csv">Export CSV${isPro() ? "" : " · Pro"}</button>` : ""}</span></div>
       <div style="display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:24px;align-items:center;margin-top:12px" class="pp">
         <div>${rippleSvg(t.imp, t.v2, t.eng, 300)}${rippleLegend(t.imp, t.v2, t.eng)}</div>
         <div class="stack" style="margin-top:0">
@@ -1257,6 +1275,7 @@ async function questOwnerView(q, info) {
     <div class="row" style="margin-top:18px"><button class="btn white" id="qe">Edit quest</button><button class="btn white" id="qc">${q.closed ? "Reopen quest" : "Close quest"}</button><div class="msg" id="qcm"></div></div>
     <div id="qedit"></div></div>
     <style>.tbl{border-collapse:collapse;width:100%;font-size:14px}.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}.tbl th{font-size:12px;color:var(--muted);font-weight:700}.dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--navy);vertical-align:-1px;margin-right:2px}@media (max-width:700px){ .pp{ grid-template-columns:1fr !important; } }</style>`;
+  const cb = document.getElementById("csv"); if (cb) cb.onclick = () => isPro() ? exportCsv(q, es) : upgradeModal();
   boostOwnerPanel(q, es);
   document.getElementById("qc").onclick = async () => { try { await updateDoc(doc(db, "quests", q.id), { closed: !q.closed, updatedAt: serverTimestamp() }); questPage(q.id); } catch (err) { setMsg("qcm", nice(err), true); } };
   document.getElementById("qe").onclick = () => {
@@ -1529,13 +1548,14 @@ async function boostOwnerPanel(q, es) {
   const org = sumEntries(es), paid = sumPaid(bs);
   const byCreator = id => bs.filter(b => b.creatorId === id);
   box.innerHTML = `<div class="card pad" style="margin-bottom:22px">
-    <h2 class="display" style="font-size:26px">Organic vs media-backed</h2>
+    ${isPro() ? `    <h2 class="display" style="font-size:26px">Organic vs media-backed</h2>
     <p class="small muted">Organic results are reported by creators. Media-backed results come from boosts you ran with boosting rights, as you report them.</p>
     <div class="steps" style="margin-top:12px">
       <div><h3 class="center">Organic</h3>${rippleSvg(org.imp, org.v2, org.eng, 220)}${rippleLegend(org.imp, org.v2, org.eng)}</div>
       <div><h3 class="center">Media-backed</h3>${rippleSvg(paid.imp, paid.v2, paid.eng, 220)}${rippleLegend(paid.imp, paid.v2, paid.eng)}<p class="small center" style="margin-top:6px">Media spend <b>USD ${paid.spend.toLocaleString()}</b>${paid.imp ? ` · CPM USD ${(paid.spend / paid.imp * 1000).toFixed(2)}` : ""}</p></div>
       <div><h3 class="center">Combined</h3>${rippleSvg(org.imp + paid.imp, org.v2 + paid.v2, org.eng + paid.eng, 220)}${rippleLegend(org.imp + paid.imp, org.v2 + paid.v2, org.eng + paid.eng)}</div>
-    </div>
+    </div>` : `<div class="row" style="justify-content:space-between"><h2 class="display" style="font-size:26px">Organic vs media-backed</h2>${proBadge}</div>
+    <p class="small muted">See how much of this quest's ripple came from organic posts and how much from boosts, with media spend and CPM. <button class="link" data-upg="1">Upgrade to Pro</button></p>`}
     <h3 style="margin-top:18px">Boosting rights</h3>
     <p class="small muted">Offer a creator a tip for the right to put media behind their post. A fixed USD ${BOOST_FEE} handling fee is added to each tip, billed when payments launch.</p>
     <div class="stack" style="margin-top:10px">${es.map(e => { const mine = byCreator(e.id); const open = mine.find(b => b.status !== "declined");
@@ -1550,6 +1570,7 @@ async function boostOwnerPanel(q, es) {
           <button class="btn small" type="submit">Save</button></form>`).join("")}
       </div>`; }).join("") || `<p class="small muted">Creators who join this quest will appear here.</p>`}</div><div class="msg" id="bpm"></div></div>`;
   const reload = () => questPage(q.id);
+  box.querySelectorAll("[data-upg]").forEach(bt => bt.onclick = upgradeModal);
   box.querySelectorAll("[data-offer]").forEach(bt => bt.onclick = async () => {
     const tip = +box.querySelector(`[data-tip="${bt.dataset.offer}"]`).value;
     if (!(tip > 0)) return setMsg("bpm", "Enter a tip amount.", true);
@@ -1705,8 +1726,93 @@ async function readBiz() {
 }
 const saveBiz = b => setDoc(doc(db, "users", me.uid, "private", "business"), b);
 
+// ---------- brand plans (Free / Pro) ----------
+// Payments are not live: brands request Pro, and an admin sets plans/{uid} = { tier: "pro", until: "YYYY-MM-DD" } in the Firebase console.
+const PRO_PRICE = "USD 49 a month"; // placeholder price, edit before launch
+const FREE_LIVE_QUESTS = 1;
+const FREE_VIEWERS = 3;
+let myPlan = "free";
+const planCache = {};
+async function loadPlan(uid) {
+  if (planCache[uid]) return planCache[uid];
+  let t = "free";
+  try { const s = await getDoc(doc(db, "plans", uid)); const p = s.exists() ? s.data() : null; if (p && p.tier === "pro" && (!p.until || p.until >= isoToday())) t = "pro"; } catch {}
+  return (planCache[uid] = t);
+}
+const isPro = () => profile && profile.role === "brand" && myPlan === "pro";
+const proBadge = `<span class="chip pink" style="margin:0" title="QuestCrush Pro brand">Pro</span>`;
+const PRO_FEATURES = [
+  ["Unlimited live quests", `Free brands can run ${FREE_LIVE_QUESTS} live quest at a time.`],
+  ["Guild quests", "Pitch quests directly to a guild's members."],
+  ["Organic vs media-backed report", "See the ripple split between organic reach and boosted reach, with CPM."],
+  ["CSV export", "Download every creator's results for your own reporting."],
+  ["Everyone who viewed your profile", `Free brands see the latest ${FREE_VIEWERS}.`],
+  ["Pro badge", "Shown on your profile and your quests, so creators know you're serious."]
+];
+function upsell(title, text) {
+  return `<div class="card pad" style="border-style:dashed;margin-bottom:22px"><div class="row" style="justify-content:space-between"><h3>${esc(title)}</h3>${proBadge}</div>
+    <p class="small muted" style="margin-top:6px">${esc(text)}</p><p style="margin-top:10px"><button class="btn small" data-upg="1">Upgrade to Pro</button> <a class="link small" href="#/pricing">See plans</a></p></div>`;
+}
+function wireUpgrade() { document.querySelectorAll("[data-upg]").forEach(b => b.onclick = upgradeModal); }
+async function upgradeModal() {
+  if (!me || !profile) { location.hash = "#/signup/brand"; return; }
+  if (profile.role !== "brand") { modal(`<h2 class="display" style="font-size:26px">Pro is for brands</h2><p class="muted" style="margin-top:8px">Creators use QuestCrush free.</p><p style="margin-top:14px"><button class="btn white" id="cl">Close</button></p>`); document.getElementById("cl").onclick = closeModal; return; }
+  let sent = null; try { const s = await getDoc(doc(db, "upgradeRequests", me.uid)); sent = s.exists() ? s.data() : null; } catch {}
+  modal(`<span class="badge">QuestCrush Pro</span><h2 class="display" style="font-size:28px;margin-top:10px">Upgrade ${esc(profile.name || "your brand")} to Pro</h2>
+    <p class="muted" style="margin-top:8px">${PRO_PRICE}. Online payment isn't open yet, so we'll email you to set up billing and switch your account on.</p>
+    ${sent ? `<p class="msg" style="margin-top:12px">Request received. We'll be in touch at ${esc(sent.email)}.</p><p style="margin-top:12px"><button class="btn white" id="cl">Close</button></p>`
+      : `<label for="un" style="margin-top:12px">Anything we should know? (optional)</label><textarea id="un" maxlength="500" placeholder="e.g. how many quests you plan to run a month"></textarea>
+    <div class="row" style="margin-top:14px"><button class="btn" id="us">Request Pro</button><button class="link" id="cl">Cancel</button></div><div class="msg" id="um"></div>`}`);
+  document.getElementById("cl").onclick = closeModal;
+  const go = document.getElementById("us");
+  if (go) go.onclick = async () => {
+    try { await setDoc(doc(db, "upgradeRequests", me.uid), { tier: "pro", name: profile.name || "", email: me.email || "", note: (document.getElementById("un").value || "").trim().slice(0, 500), at: serverTimestamp() });
+      track("pro_requested"); setMsg("um", "Request received. We'll email you to set up billing."); go.disabled = true; }
+    catch (err) { setMsg("um", nice(err), true); }
+  };
+}
+async function planCard() {
+  if (profile.role !== "brand") return "";
+  if (isPro()) return `<div class="card pad" style="max-width:720px;margin-bottom:22px"><div class="row" style="justify-content:space-between"><h3>Your plan</h3>${proBadge}</div><p class="small muted" style="margin-top:6px">Pro is active. Every feature is unlocked.</p></div>`;
+  return `<div class="card pad" style="max-width:720px;margin-bottom:22px"><div class="row" style="justify-content:space-between"><h3>Your plan: Free</h3><span class="chip" style="margin:0">Free</span></div>
+    <p class="small muted" style="margin-top:6px">Upgrade for unlimited live quests, guild quests, the organic vs media report, CSV export and the Pro badge.</p>
+    <p style="margin-top:10px"><button class="btn small" data-upg="1">Upgrade to Pro</button> <a class="link small" href="#/pricing">Compare plans</a></p></div>`;
+}
+function pricingPage() {
+  const row = (f, free, pro) => `<tr><td>${esc(f)}</td><td>${free}</td><td>${pro}</td></tr>`;
+  const yes = "&#10003;", no = `<span class="muted">–</span>`;
+  $view.innerHTML = `<div style="max-width:820px" class="stack">
+    <h1 style="font-size:44px">Plans</h1>
+    <p class="lede" style="max-width:none">Creators use QuestCrush free. Brands start free and upgrade when they're running more than one quest at a time.</p>
+    <div class="steps">
+      <div class="card pad"><h3>Free</h3><p class="display" style="font-size:30px;margin-top:6px">USD 0</p><p class="small muted">For brands trying their first quest.</p></div>
+      <div class="card pad" style="border-color:var(--pink)"><div class="row" style="justify-content:space-between"><h3>Pro</h3>${proBadge}</div><p class="display" style="font-size:30px;margin-top:6px">${PRO_PRICE}</p><p class="small muted">For brands running quests every month.</p></div>
+    </div>
+    <div class="card pad" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Feature</th><th>Free</th><th>Pro</th></tr></thead><tbody>
+      ${row("Brand profile, matching and chat", yes, yes)}
+      ${row("Live quests at a time", String(FREE_LIVE_QUESTS), "Unlimited")}
+      ${row("Ripple report (impressions, 2-sec views, engagements)", yes, yes)}
+      ${row("Boosting rights", yes, yes)}
+      ${row("Guild quests", no, yes)}
+      ${row("Organic vs media-backed report", no, yes)}
+      ${row("CSV export of creator results", no, yes)}
+      ${row("Who viewed your profile", "Latest " + FREE_VIEWERS, "Everyone")}
+      ${row("Pro badge", no, yes)}
+    </tbody></table></div>
+    <p class="small muted">The platform fee on quest payouts and the boost handling fee apply on both plans once payments launch. AI reporting and AI match recommendations are coming soon.</p>
+    <p class="row">${me && profile && profile.role === "brand" ? (isPro() ? `<span class="chip pink">You're on Pro</span>` : `<button class="btn" data-upg="1">Upgrade to Pro</button>`) : `<a class="btn teal" href="#/signup/brand">Start free as a brand</a>`}</p>
+  </div><style>.tbl{border-collapse:collapse;width:100%;font-size:14px}.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}.tbl th{font-size:12px;color:var(--muted);font-weight:700}</style>`;
+  wireUpgrade();
+}
+function exportCsv(q, es) {
+  const cell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = [["Creator", "Platform", "Post URL", "Impressions", "2-sec views", "Engagements", "Proof URL"], ...es.map(e => [e.creatorName, e.platform, e.postUrl, e.impressions, e.views2s, e.engagements, e.proofUrl])];
+  const blob = new Blob([rows.map(r => r.map(cell).join(",")).join("\n")], { type: "text/csv" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${(q.title || "quest").replace(/[^\w ]+/g, "").trim().slice(0, 40) || "quest"} results.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
 // ---------- router ----------
-const PUBLIC = ["", "how", "about", "terms", "privacy", "login", "signup", "reset", "active"];
+const PUBLIC = ["", "how", "about", "terms", "privacy", "login", "signup", "reset", "active", "pricing"];
 const track = (name, params = {}) => { try { window.gtag && window.gtag("event", name, params); } catch {} };
 async function route() {
   stopLive(); closeModal();
@@ -1716,6 +1822,7 @@ async function route() {
   try {
     if (r === "how") return howPage();
     if (r === "about") return aboutPage();
+    if (r === "pricing") return pricingPage();
     if (r === "active") return await activePage(arg);
     if (r === "terms" || r === "privacy") return legalPage(r);
     if (!me) {
@@ -1749,9 +1856,10 @@ async function route() {
 }
 window.addEventListener("hashchange", route);
 onAuthStateChanged(auth, async u => {
-  me = u; profile = null;
+  me = u; profile = null; myPlan = "free";
   if (u) {
     try { const s = await getDoc(doc(db, "users", u.uid)); profile = s.exists() ? s.data() : null; } catch { profile = null; }
+    myPlan = profile && profile.role === "brand" ? await loadPlan(u.uid) : "free";
     if (profile) { await creditReferrer(); await loadBonus(); try { localStorage.removeItem("qc-ref"); sessionStorage.removeItem("qc-ref"); } catch {} }
   }
   route();
