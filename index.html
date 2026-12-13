@@ -1019,6 +1019,7 @@ function aboutPage() {
   $view.innerHTML = `<div style="max-width:760px" class="stack">
     <h1 style="font-size:44px">Why QuestCrush</h1>
     <p class="lede" style="max-width:none">Marketing used to be a brand talking at an audience. Now the audience talks back, and the people with the loudest voices are creators. QuestCrush is built for that.</p>
+    <a class="card pad" href="#/about/whitepaper" style="display:block;text-decoration:none;background:var(--yellow)"><span class="small" style="font-weight:800;letter-spacing:.08em;text-transform:uppercase">White paper</span><h3 style="margin-top:4px">Same message, many voices</h3><p class="small" style="margin-top:4px">How creators are changing what reach and frequency mean. Read it &rarr;</p></a>
     <div class="card pad stack"><div class="num" style="background:var(--yellow)">1</div><h3>A brand is what people say it is</h3>
       <p class="muted">Users and creators define a brand as much as the brand does. Marketing is no longer one-way. It's a match: the brand picks the voices it wants, and those voices choose the brands they want to stand behind.</p></div>
     <div class="card pad stack"><div class="num" style="background:var(--teal)">2</div><h3>From segments to cohorts</h3>
@@ -1062,7 +1063,7 @@ function aboutPage() {
       <div class="card pad"><h3>AI match recommendations</h3><p class="muted" style="margin-top:6px">Suggested creators for brands and brands for creators, based on overlapping cohorts, past partners, content style and how similar matches have performed, so your daily crushes go where they're most likely to land.</p></div>
     </div>
     <h2 class="display" style="font-size:32px;margin-top:20px">Plans</h2>
-    <p class="muted">Creators use QuestCrush free. Brands start free with one live quest at a time, and upgrade to Pro for unlimited quests, guild quests, the organic vs media-backed report, CSV export and a Pro badge. <a class="link" href="#/pricing">Compare plans</a></p>
+    <p class="muted">Creators use QuestCrush free. Brands start free with one live quest at a time, and upgrade to Pro for unlimited quests, guild quests, the organic vs media-backed report, CSV export and a Pro badge. Agency guilds manage up to ${FREE_SEATS} creators free and add seats beyond that. <a class="link" href="#/pricing">Compare plans</a></p>
     <p class="row"><a class="btn" href="#/signup/creator">I'm a creator</a><a class="btn teal" href="#/signup/brand">I'm a brand</a></p>
   </div>
   <style>.dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--navy);vertical-align:-1px;margin-right:2px}@media (max-width:700px){ .pp{ grid-template-columns:1fr !important; } }</style>`;
@@ -1371,6 +1372,9 @@ async function guildPage(gid) {
     try { const bs = await getDocs(query(collection(db, "guilds", gid, "board"), orderBy("at", "desc"), limit(100))); board = bs.docs.map(d => ({ id: d.id, ...d.data() })); } catch {}
   }
   const agency = g.type === "agency";
+  const seatsUsed = agency ? profiles.filter(p => p.managedBy === g.ownerId).length : 0;
+  const seatsPaid = agency && owner ? (await loadPlan(me.uid)) === "agency" : false;
+  const seatsFull = !seatsPaid && seatsUsed >= FREE_SEATS;
   let mySplit = null, splits = {};
   if (agency && owner) { try { (await getDocs(collection(db, "guilds", gid, "splits"))).docs.forEach(d => splits[d.id] = d.data().share); } catch {} }
   if (agency && member && !owner) { try { const sd = await getDoc(doc(db, "guilds", gid, "splits", me.uid)); mySplit = sd.exists() ? sd.data().share : null; } catch {} }
@@ -1413,7 +1417,9 @@ async function guildPage(gid) {
       <div style="margin-top:8px">${guildQuests.map(q => `<p style="margin-top:6px"><a class="link" href="#/q/${q.id}">${esc(q.title)}</a> <span class="small muted">· ${esc(q.brandName)} · ${statusChip(q)}</span></p>`).join("") || `<p class="small muted">None yet.</p>`}</div></div>
     ${agency && owner ? `<div class="card pad" style="margin-top:14px"><h3>Add a creator to your roster</h3>
       <p class="small muted">Only agency guilds can create creator profiles. Profiles you create are managed by your agency: brands see them in Discover and Browse, and are pointed to your agency for deals, payments and payouts.</p>
-      <form id="rf" class="stack" style="margin-top:10px">
+      <p class="small" style="margin-top:8px"><b>Seats: ${seatsUsed}${seatsPaid ? "" : ` of ${FREE_SEATS} free`}</b>${seatsPaid ? " · Agency seats active" : ` · <button class="link small" data-upg="agency">Add seats</button> <a class="link small" href="#/pricing">Plans</a>`}</p>
+      ${seatsFull ? `<p class="msg" style="margin-top:8px">Your free seats are full. Remove a pending creator or add seats to grow your roster.</p>` : ""}
+      <form id="rf"${seatsFull ? ' style="display:none"' : ""} class="stack" style="margin-top:10px">
         <div class="two"><div><label for="r_email">Creator's email</label><input id="r_email" type="email" required placeholder="creator@email.com"></div>
           <div class="small muted" style="align-self:end">The creator signs up at QuestCrush with this email, logs in and completes their profile. Until then, the profile shows as pending.</div></div>
         <div class="two"><div><label for="r_name">Creator name</label><input id="r_name" required maxlength="60"></div>
@@ -1434,6 +1440,7 @@ async function guildPage(gid) {
       <style>.tbl{border-collapse:collapse;width:100%;font-size:14px}.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}.tbl th{font-size:12px;color:var(--muted);font-weight:700}</style>` : ""}
     <div class="card pad" style="margin-top:14px"><h3>Members</h3><div style="margin-top:8px">${profiles.map(p => `<a class="chip ${p.id === g.ownerId ? "pink" : "yellow"}" href="#/u/${p.id}" style="text-decoration:none">${esc(p.name || "Creator")}${p.id === g.ownerId ? " · Founder" : ""} · ${fmtNum(reach(p))}</a>`).join("")}</div></div>
   </div>`;
+  wireUpgrade();
   const rf = document.getElementById("rf");
   if (rf) rf.onsubmit = async e => {
     e.preventDefault();
@@ -1731,12 +1738,14 @@ const saveBiz = b => setDoc(doc(db, "users", me.uid, "private", "business"), b);
 const PRO_PRICE = "USD 49 a month"; // placeholder price, edit before launch
 const FREE_LIVE_QUESTS = 1;
 const FREE_VIEWERS = 3;
+const AGENCY_PRICE = "USD 5 per managed creator a month"; // placeholder price, edit before launch
+const FREE_SEATS = 5; // managed creators an agency guild can hold on the free plan
 let myPlan = "free";
 const planCache = {};
 async function loadPlan(uid) {
   if (planCache[uid]) return planCache[uid];
   let t = "free";
-  try { const s = await getDoc(doc(db, "plans", uid)); const p = s.exists() ? s.data() : null; if (p && p.tier === "pro" && (!p.until || p.until >= isoToday())) t = "pro"; } catch {}
+  try { const s = await getDoc(doc(db, "plans", uid)); const p = s.exists() ? s.data() : null; if (p && ["pro", "agency"].includes(p.tier) && (!p.until || p.until >= isoToday())) t = p.tier; } catch {}
   return (planCache[uid] = t);
 }
 const isPro = () => profile && profile.role === "brand" && myPlan === "pro";
@@ -1753,21 +1762,24 @@ function upsell(title, text) {
   return `<div class="card pad" style="border-style:dashed;margin-bottom:22px"><div class="row" style="justify-content:space-between"><h3>${esc(title)}</h3>${proBadge}</div>
     <p class="small muted" style="margin-top:6px">${esc(text)}</p><p style="margin-top:10px"><button class="btn small" data-upg="1">Upgrade to Pro</button> <a class="link small" href="#/pricing">See plans</a></p></div>`;
 }
-function wireUpgrade() { document.querySelectorAll("[data-upg]").forEach(b => b.onclick = upgradeModal); }
-async function upgradeModal() {
-  if (!me || !profile) { location.hash = "#/signup/brand"; return; }
-  if (profile.role !== "brand") { modal(`<h2 class="display" style="font-size:26px">Pro is for brands</h2><p class="muted" style="margin-top:8px">Creators use QuestCrush free.</p><p style="margin-top:14px"><button class="btn white" id="cl">Close</button></p>`); document.getElementById("cl").onclick = closeModal; return; }
+function wireUpgrade() { document.querySelectorAll("[data-upg]").forEach(b => b.onclick = () => upgradeModal(b.dataset.upg === "agency" ? "agency" : "pro")); }
+async function upgradeModal(kind) {
+  const tier = kind === "agency" ? "agency" : "pro";
+  if (!me || !profile) { location.hash = tier === "agency" ? "#/signup/creator" : "#/signup/brand"; return; }
+  const need = tier === "agency" ? "creator" : "brand";
+  if (profile.role !== need) { modal(`<h2 class="display" style="font-size:26px">${tier === "agency" ? "Agency seats are for agency guilds" : "Pro is for brands"}</h2><p class="muted" style="margin-top:8px">${tier === "agency" ? "Agencies run their guild from a creator account." : "Creators use QuestCrush free."}</p><p style="margin-top:14px"><button class="btn white" id="cl">Close</button></p>`); document.getElementById("cl").onclick = closeModal; return; }
   let sent = null; try { const s = await getDoc(doc(db, "upgradeRequests", me.uid)); sent = s.exists() ? s.data() : null; } catch {}
-  modal(`<span class="badge">QuestCrush Pro</span><h2 class="display" style="font-size:28px;margin-top:10px">Upgrade ${esc(profile.name || "your brand")} to Pro</h2>
-    <p class="muted" style="margin-top:8px">${PRO_PRICE}. Online payment isn't open yet, so we'll email you to set up billing and switch your account on.</p>
-    ${sent ? `<p class="msg" style="margin-top:12px">Request received. We'll be in touch at ${esc(sent.email)}.</p><p style="margin-top:12px"><button class="btn white" id="cl">Close</button></p>`
-      : `<label for="un" style="margin-top:12px">Anything we should know? (optional)</label><textarea id="un" maxlength="500" placeholder="e.g. how many quests you plan to run a month"></textarea>
-    <div class="row" style="margin-top:14px"><button class="btn" id="us">Request Pro</button><button class="link" id="cl">Cancel</button></div><div class="msg" id="um"></div>`}`);
+  const title = tier === "agency" ? `Add seats for ${esc(profile.guildName || "your agency")}` : `Upgrade ${esc(profile.name || "your brand")} to Pro`;
+  modal(`<span class="badge">${tier === "agency" ? "Agency seats" : "QuestCrush Pro"}</span><h2 class="display" style="font-size:28px;margin-top:10px">${title}</h2>
+    <p class="muted" style="margin-top:8px">${tier === "agency" ? AGENCY_PRICE + ", beyond the first " + FREE_SEATS + " free" : PRO_PRICE}. Online payment isn't open yet, so we'll email you to set up billing and switch your account on.</p>
+    ${sent && sent.tier === tier ? `<p class="msg" style="margin-top:12px">Request received. We'll be in touch at ${esc(sent.email)}.</p><p style="margin-top:12px"><button class="btn white" id="cl">Close</button></p>`
+      : `<label for="un" style="margin-top:12px">Anything we should know? (optional)</label><textarea id="un" maxlength="500" placeholder="${tier === "agency" ? "e.g. how many creators you manage" : "e.g. how many quests you plan to run a month"}"></textarea>
+    <div class="row" style="margin-top:14px"><button class="btn" id="us">${tier === "agency" ? "Request seats" : "Request Pro"}</button><button class="link" id="cl">Cancel</button></div><div class="msg" id="um"></div>`}`);
   document.getElementById("cl").onclick = closeModal;
   const go = document.getElementById("us");
   if (go) go.onclick = async () => {
-    try { await setDoc(doc(db, "upgradeRequests", me.uid), { tier: "pro", name: profile.name || "", email: me.email || "", note: (document.getElementById("un").value || "").trim().slice(0, 500), at: serverTimestamp() });
-      track("pro_requested"); setMsg("um", "Request received. We'll email you to set up billing."); go.disabled = true; }
+    try { await setDoc(doc(db, "upgradeRequests", me.uid), { tier, name: (tier === "agency" ? profile.guildName : profile.name) || "", email: me.email || "", note: (document.getElementById("un").value || "").trim().slice(0, 500), at: serverTimestamp() });
+      track(tier === "agency" ? "seats_requested" : "pro_requested"); setMsg("um", "Request received. We'll email you to set up billing."); go.disabled = true; }
     catch (err) { setMsg("um", nice(err), true); }
   };
 }
@@ -1799,6 +1811,11 @@ function pricingPage() {
       ${row("Who viewed your profile", "Latest " + FREE_VIEWERS, "Everyone")}
       ${row("Pro badge", no, yes)}
     </tbody></table></div>
+    <h2 class="display" style="font-size:30px;margin-top:10px">Agency guilds</h2>
+    <div class="steps">
+      <div class="card pad"><h3>Starter</h3><p class="display" style="font-size:26px;margin-top:6px">Free</p><p class="small muted">Up to ${FREE_SEATS} managed creators on your roster, with payment splits and distribution settings.</p></div>
+      <div class="card pad" style="border-color:var(--teal)"><h3>Agency seats</h3><p class="display" style="font-size:26px;margin-top:6px">${AGENCY_PRICE}</p><p class="small muted">For rosters above ${FREE_SEATS}. A seat is any creator profile your agency created or manages.</p></div>
+    </div>
     <p class="small muted">The platform fee on quest payouts and the boost handling fee apply on both plans once payments launch. AI reporting and AI match recommendations are coming soon.</p>
     <p class="row">${me && profile && profile.role === "brand" ? (isPro() ? `<span class="chip pink">You're on Pro</span>` : `<button class="btn" data-upg="1">Upgrade to Pro</button>`) : `<a class="btn teal" href="#/signup/brand">Start free as a brand</a>`}</p>
   </div><style>.tbl{border-collapse:collapse;width:100%;font-size:14px}.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}.tbl th{font-size:12px;color:var(--muted);font-weight:700}</style>`;
@@ -1811,6 +1828,109 @@ function exportCsv(q, es) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${(q.title || "quest").replace(/[^\w ]+/g, "").trim().slice(0, 40) || "quest"} results.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+// ---------- white paper ----------
+function frequencySvg() {
+  const person = (x, y) => `<circle cx="${x}" cy="${y - 16}" r="10" fill="#1B1F3B"/><path d="M${x - 16} ${y + 14} q16 -26 32 0 z" fill="#1B1F3B"/>`;
+  const card = (x, y, fill, label, rot = 0) => `<g transform="rotate(${rot} ${x + 34} ${y + 22})"><rect x="${x}" y="${y}" width="68" height="44" rx="8" fill="${fill}" stroke="#1B1F3B" stroke-width="2.5"/><text x="${x + 34}" y="${y + 27}" text-anchor="middle" font-size="12" font-weight="700" fill="#1B1F3B">${label}</text></g>`;
+  const arrow = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1B1F3B" stroke-width="2" marker-end="url(#ah)"/>`;
+  return `<svg viewBox="0 0 720 270" role="img" aria-label="Old model: one ad shown three times to one person. New model: three creators each say the same brand message in their own way to that person." style="width:100%;height:auto;display:block">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1B1F3B"/></marker></defs>
+    <text x="170" y="24" text-anchor="middle" font-size="15" font-weight="800" fill="#1B1F3B">Frequency of the ad</text>
+    <text x="545" y="24" text-anchor="middle" font-size="15" font-weight="800" fill="#1B1F3B">Frequency of the message</text>
+    <line x1="360" y1="40" x2="360" y2="250" stroke="#D8D4E8" stroke-width="2" stroke-dasharray="6 6"/>
+    ${card(40, 60, "#FFFFFF", "Ad A")}${card(40, 120, "#FFFFFF", "Ad A")}${card(40, 180, "#FFFFFF", "Ad A")}
+    ${arrow(112, 82, 230, 140)}${arrow(112, 142, 230, 148)}${arrow(112, 202, 230, 156)}
+    ${person(262, 150)}
+    <text x="262" y="196" text-anchor="middle" font-size="12" fill="#5A5F7D">Same execution x3</text>
+    <text x="262" y="212" text-anchor="middle" font-size="12" fill="#5A5F7D">Wears out, gets skipped</text>
+    ${card(400, 54, "#FFD84D", "Mom", -4)}${card(400, 120, "#4FD1C5", "Runner", 2)}${card(400, 186, "#FF5FA2", "Chef", -2)}
+    <text x="434" y="114" text-anchor="middle" font-size="10" fill="#5A5F7D">creator 1</text><text x="434" y="180" text-anchor="middle" font-size="10" fill="#5A5F7D">creator 2</text><text x="434" y="246" text-anchor="middle" font-size="10" fill="#5A5F7D">creator 3</text>
+    ${arrow(472, 78, 590, 140)}${arrow(472, 142, 590, 148)}${arrow(472, 208, 590, 156)}
+    ${person(622, 150)}
+    <rect x="574" y="56" width="96" height="30" rx="15" fill="#1B1F3B"/><text x="622" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">One message</text>
+    <text x="622" y="196" text-anchor="middle" font-size="12" fill="#5A5F7D">Same idea, 3 voices</text>
+    <text x="622" y="212" text-anchor="middle" font-size="12" fill="#5A5F7D">Each one adds a reason</text>
+  </svg>`;
+}
+function whitePaperPage() {
+  const sec = (n, title, body) => `<section class="stack" style="margin-top:26px"><p class="small muted" style="letter-spacing:.08em;text-transform:uppercase;font-weight:800">${n}</p><h2 class="display" style="font-size:30px;margin-top:2px">${title}</h2>${body}</section>`;
+  $view.innerHTML = `<article style="max-width:760px" class="wp">
+    <p class="small"><a class="link" href="#/about">About</a> / White paper</p>
+    <h1 style="font-size:44px;margin-top:8px">Same message, many voices</h1>
+    <p class="lede" style="max-width:none">How creators are changing what reach and frequency mean</p>
+    <p class="small muted">QuestCrush white paper · December 2026</p>
+
+    <div class="card pad" style="margin-top:20px;background:var(--yellow)"><h3>Summary</h3>
+      <p style="margin-top:6px">For most of advertising's history, frequency meant showing the same ad to the same person again until it stuck. That model was built for a world of a few channels and a captive audience. In feeds where people choose what to watch, repeating one execution gets skipped and wears out faster. Creators offer a different route to the same goal: one brand message, said many times in many voices, each version earning attention on its own and adding a new reason to believe. We call this <b>message frequency</b>. This paper explains where the old model came from, why it is weakening, and how brands can plan and measure the new one.</p></div>
+
+    ${sec("01", "How reach and frequency were built", `
+      <p>Media planning grew up around two numbers. <b>Reach</b> is how many different people see a campaign at least once. <b>Frequency</b> is how many times, on average, each of them sees it. Multiply the two and you get gross rating points, the currency of TV buying for decades.</p>
+      <p>The logic behind frequency was memory. People forget, so a message had to be repeated before it lodged. Herbert Krugman's 1972 paper "Why three exposures may be enough" argued that the first exposure prompts curiosity, the second recognition and evaluation, and the third serves as a reminder. Michael Naples' 1979 book <i>Effective Frequency</i> turned this into planning rules of thumb, and "three plus" became an industry habit.</p>
+      <p>Two assumptions sat underneath. The audience was captive: you watched the ad because it sat between the parts of the show. And the ad was expensive to make, so one execution had to run for months.</p>`)}
+
+    ${sec("02", "What changed", `
+      <p>Both assumptions have weakened. People now spend much of their media time in feeds they control. Every piece of content competes for attention on its own merit, and a familiar ad is the easiest thing to scroll past.</p>
+      <ul class="wpl">
+        <li><b>Wear-out arrives sooner.</b> Seeing the identical execution again tells a viewer nothing new, so attention drops with each repeat.</li>
+        <li><b>Attention has to be earned per post.</b> In an algorithmic feed, distribution depends on whether people watch, not only on what was paid.</li>
+        <li><b>The audience splintered into cohorts.</b> A broad segment like "women 18 to 45" now spends its time in hundreds of interest communities, each with its own language and trusted voices.</li>
+        <li><b>Trust moved to people.</b> Recommendations from someone a viewer follows tend to carry more weight than a brand speaking about itself.</li>
+      </ul>
+      <p>None of this makes repetition irrelevant. People still need to encounter a brand more than once to remember it. What changes is what the repetition is made of.</p>`)}
+
+    ${sec("03", "From frequency of the ad to frequency of the message", `
+      <div class="card pad" style="margin:6px 0 4px">${frequencySvg()}</div>
+      <p>In the old model, frequency was three showings of Ad A. In the creator model, frequency is three encounters with the same brand idea, told by a mom in her kitchen, a runner after a race and a chef at the stove. The person still receives the message three times. But each version looks different enough to be watched, and each one comes from someone the viewer chose to follow.</p>
+      <p>We define <b>message frequency</b> as the number of distinct, credible executions of one brand message that a person encounters in a period. It differs from ad frequency in three ways:</p>
+      <ul class="wpl">
+        <li><b>Variety replaces repetition.</b> A new execution doesn't wear out the way a repeat does, because it isn't a repeat.</li>
+        <li><b>Each exposure adds a reason.</b> The runner speaks to performance, the mom to convenience, the chef to taste. Together they build a fuller picture of the brand's value than one ad can.</li>
+        <li><b>Credibility compounds.</b> When several independent people say the same thing about a brand, it reads as social proof rather than a slogan.</li>
+      </ul>`)}
+
+    ${sec("04", "Reach becomes cohort coverage", `
+      <p>If frequency is about voices, reach is about cohorts. One creator reaches the communities they belong to. Because one person sits in several cohorts at once (a parent who is also a runner and a home cook), a set of creators chosen across cohorts can reach the same person through different doors.</p>
+      <p>That changes the planning question. It is no longer "How many impressions can we buy against this segment?" but "Which cohorts matter to this brand, which voices do those cohorts trust, and how many of those voices are saying our message?" Overlap between cohorts stops being waste and becomes the mechanism that delivers message frequency.</p>`)}
+
+    ${sec("05", "Consistency still matters", `
+      <p>Message frequency only works if it is the same message. Byron Sharp's <i>How Brands Grow</i> (2010) stresses that brands grow by being easy to notice and remember, which depends on consistent, distinctive brand assets. Binet and Field's <i>The Long and the Short of It</i> (2013) argues for balancing long-term brand building with short-term activation. Both points hold in the creator era.</p>
+      <p>So the craft shifts. The brand's job is to define the one thing every version must carry, such as the core benefit, the product shown clearly and the brand's distinctive cues, and then to give creators freedom in everything else. Too much control produces the same ad in a different face. Too little produces a hundred posts with no shared message.</p>`)}
+
+    ${sec("06", "Measuring message frequency", `
+      <p>Traditional reports count exposures to an ad. A creator campaign needs a report that shows how far the message travelled and how deeply it landed, across many executions. On QuestCrush, every quest produces a <b>ripple report</b>:</p>
+      <ul class="wpl">
+        <li><b>Impressions</b>, the outer ring: how far the combined versions of the message travelled.</li>
+        <li><b>2-second views</b>, the middle ring: how many people stopped for it, a measure of whether each version earned attention.</li>
+        <li><b>Engagements</b>, the inner ring: how many people reacted, commented or shared.</li>
+        <li><b>Voices</b>: how many distinct creators carried the message, and across which cohorts.</li>
+        <li><b>Organic vs media-backed</b>: how much of the ripple each version earned on its own, and how much came from boosting the versions that worked.</li>
+      </ul>
+      <p>Media still has a role. The efficient pattern is to let many creators publish, see which versions earn attention organically, then put spend behind those. Paid frequency then amplifies messages that have already proven they can hold attention.</p>`)}
+
+    ${sec("07", "What this means for brands", `
+      <ol class="wpl">
+        <li><b>Write a brief around the value, not the script.</b> State the message and the must-haves, and leave the telling to the creator.</li>
+        <li><b>Plan voices across cohorts.</b> Choose creators for the communities they open, not only their follower counts.</li>
+        <li><b>Count voices as well as impressions.</b> Ten creators reaching overlapping audiences may build more memory than one creator reaching the same total.</li>
+        <li><b>Boost what works.</b> Use media to scale the versions that earned attention on their own.</li>
+        <li><b>Let creators choose you.</b> A creator who already likes a brand tells its story more convincingly. Matching in both directions is how QuestCrush is built.</li>
+      </ol>`)}
+
+    ${sec("08", "Limits and open questions", `
+      <p>This model has gaps that we want to be clear about. Measuring how many different versions one person actually saw, across platforms, is hard, and most of the numbers available today are platform-level or self-reported. More voices also means less control over how the message is told, so brand guidelines and review matter. And variety is not automatically better: ten weak executions do less than one strong one. We'll keep testing these questions on QuestCrush and share what we learn.</p>`)}
+
+    <div class="card pad" style="margin-top:28px"><h3>References</h3>
+      <ul class="wpl small" style="margin-top:6px">
+        <li>Krugman, H. E. (1972). Why three exposures may be enough. <i>Journal of Advertising Research</i>, 12(6).</li>
+        <li>Naples, M. J. (1979). <i>Effective Frequency: The Relationship Between Frequency and Advertising Effectiveness</i>. Association of National Advertisers.</li>
+        <li>Sharp, B. (2010). <i>How Brands Grow: What Marketers Don't Know</i>. Oxford University Press.</li>
+        <li>Binet, L., and Field, P. (2013). <i>The Long and the Short of It: Balancing Short and Long-Term Marketing Strategies</i>. IPA.</li>
+      </ul></div>
+    <p class="row" style="margin-top:22px"><a class="btn" href="#/signup/creator">I'm a creator</a><a class="btn teal" href="#/signup/brand">I'm a brand</a><a class="btn white" href="#/about">Back to About</a></p>
+  </article>
+  <style>.wp p{line-height:1.65}.wpl{padding-left:22px;margin:4px 0}.wpl li{margin:6px 0;line-height:1.55}</style>`;
+}
+
 // ---------- router ----------
 const PUBLIC = ["", "how", "about", "terms", "privacy", "login", "signup", "reset", "active", "pricing"];
 const track = (name, params = {}) => { try { window.gtag && window.gtag("event", name, params); } catch {} };
@@ -1821,7 +1941,7 @@ async function route() {
   renderNav();
   try {
     if (r === "how") return howPage();
-    if (r === "about") return aboutPage();
+    if (r === "about") return arg === "whitepaper" ? whitePaperPage() : aboutPage();
     if (r === "pricing") return pricingPage();
     if (r === "active") return await activePage(arg);
     if (r === "terms" || r === "privacy") return legalPage(r);
