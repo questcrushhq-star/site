@@ -282,6 +282,8 @@ function legalPage(kind) {
   const terms = `<h1 style="font-size:40px">Terms</h1>
     <p>QuestCrush is in early access. By joining you agree to use real information about yourself or the brand you represent, to only crush on and message people in good faith, and to follow each social platform's rules, including labelling paid content as an ad.</p>
     <p>QuestCrush introduces brands and creators. Any deal you agree is between you and the other party. QuestCrush does not handle payments for deals today.</p>
+    <h3>Business registration</h3>
+    <p>Brands and agencies must submit a valid business registration (registered name, number, country and certificate). It is kept private and reviewed by QuestCrush. We may remove accounts whose registration is missing, invalid or not theirs.</p>
     <h3>Quests</h3>
     <p>Brands that post a quest must describe the product truthfully, give clear quest details, link to sample content and set out their own quest terms. Creators who join a quest accept that brand's quest terms. Creators must report results honestly, from the platform's own analytics, and keep proof.</p>
     <p><b>Order of priority.</b> These QuestCrush Terms apply to every quest. If a brand's quest terms conflict with these Terms, these Terms apply.</p>
@@ -289,6 +291,8 @@ function legalPage(kind) {
     <p>A brand may only run paid media behind a creator's post after the creator grants boosting rights, either by accepting the brand's tip or by the brand accepting the creator's fee. Each boost carries a fixed USD ${BOOST_FEE} handling fee, paid by the brand on top of the tip. Brands must report media spend and paid results honestly.</p>
     <h3>Guilds</h3>
     <p>Creators can belong to one guild at a time. When quest payouts are made through QuestCrush, ${GUILD_TAX}% of each guild member's quest earnings is paid to the guild's founder as the guild tax. Brands can offer quests to a specific guild; only its members can join those quests.</p>
+    <h3>Agency guilds</h3>
+    <p>In an agency guild, all fees for members' quests are paid to the agency instead of the creator. The agency sets its share, as a default or a custom split for each creator, and manages payments and distribution, including paying creators their share. Only agency guilds can create creator profiles on behalf of creators; the agency confirms it has each creator's permission to list them. Creators accept this before joining and can see their split at any time. A creator can leave an agency guild, subject to any separate agreement they have with the agency.</p>
     <h3>Messaging</h3>
     <p>Only members who matched, or a creator who joined a brand's quest and that brand, can message each other. Don't use messages for spam or to take payments outside an agreed deal in bad faith.</p>
     <p class="small muted">Version ${TERMS_VERSION}.</p>
@@ -440,6 +444,7 @@ function profileForm(p, role, isNew) {
         <div><label>${brand ? "Budget per collab, up to (USD)" : "Rate per post, up to (USD)"}</label><input id="p_max" type="number" min="0" value="${p.priceMax ?? ""}"></div>
       </div>
       <div><label>${brand ? "Creators you've partnered with (comma separated)" : "Brands you've partnered with (comma separated)"}</label><input id="p_partners" value="${esc((p.pastPartners || []).join(", "))}" maxlength="400"></div>
+      ${brand ? bizFields(!!p.businessSubmitted) : ""}
       ${isNew ? termsBox() : ""}
       <button class="btn" type="submit">${isNew ? "Start discovering" : "Save profile"}</button>
       <div class="msg" id="pm"></div>
@@ -509,7 +514,7 @@ function wireScorePreview(role) {
   const upd = () => { const sc = scoreOf(readProfileForm(role)); out.innerHTML = `Your profile score: <b>★ ${sc.total}</b> (${sc.tier}). Reach ${sc.reach}/70 · platforms linked ${sc.breadth}/15 · profile ${sc.complete}/15`; };
   document.getElementById("pf").addEventListener("input", upd); upd();
 }
-function onboarding() {
+async function onboarding() {
   if (profile) { location.hash = "#/discover"; return; }
   const role = sessionStorage.getItem("qc-role");
   if (!role) {
@@ -518,7 +523,12 @@ function onboarding() {
     $view.querySelectorAll("[data-role]").forEach(b => b.onclick = () => { sessionStorage.setItem("qc-role", b.dataset.role); onboarding(); });
     return;
   }
-  $view.innerHTML = profileForm({}, role, true); wireVerify(); wireScorePreview(role); wireContact(); wirePhoto();
+  let claim = null, placeholder = {};
+  if (role === "creator" && me.email) {
+    try { const cs = await getDoc(doc(db, "claims", me.email.toLowerCase())); if (cs.exists()) { claim = cs.data(); const ps = await getDoc(doc(db, "users", claim.placeholderId)); if (ps.exists() && !ps.data().claimedBy) placeholder = ps.data(); else claim = null; } } catch { claim = null; }
+  }
+  $view.innerHTML = (claim ? `<div class="card pad" style="background:var(--yellow);margin-bottom:18px"><h3>${esc(claim.guildName)} added you to their agency roster</h3><p class="small" style="margin-top:4px">Complete your profile to claim it. You'll join the ${esc(claim.guildName)} agency guild, and the agency manages your deals, payments and payouts.${me.emailVerified ? "" : " Verify your email first to claim it."}</p></div>` : "")
+    + profileForm(claim ? placeholder : {}, role, true); wireVerify(); wireScorePreview(role); wireContact(); wirePhoto();
   document.getElementById("pf").onsubmit = async e => {
     e.preventDefault(); setMsg("pm", "Saving…");
     try {
@@ -526,9 +536,20 @@ function onboarding() {
       if (!document.getElementById("p_terms").checked) throw new Error("Please accept the QuestCrush Terms.");
       const data = { ...readProfileForm(role), createdAt: serverTimestamp(), termsVersion: TERMS_VERSION, termsAcceptedAt: serverTimestamp() };
       checkProfile(data);
+      const biz = role === "brand" ? await readBiz() : null;
+      if (biz) data.businessSubmitted = true;
       const ref = pendingRef();
       if (ref && ref !== me.uid) data.referredBy = ref;
+      if (claim) {
+        if (!auth.currentUser.emailVerified) throw new Error("Verify your email first, then press \"I've verified\" to claim your agency profile.");
+        Object.assign(data, { managedBy: placeholder.managedBy, managedByName: placeholder.managedByName, managedGuild: claim.guildId, guildId: claim.guildId, guildName: claim.guildName, claimedFrom: claim.placeholderId });
+      }
+      if (biz) await saveBiz(biz);
       await setDoc(doc(db, "users", me.uid), data);
+      if (claim) {
+        await updateDoc(doc(db, "users", claim.placeholderId), { claimedBy: me.uid });
+        await setDoc(doc(db, "guilds", claim.guildId, "members", me.uid), { name: data.name, photo: data.photo || "", joinedAt: serverTimestamp(), agencyTermsAccepted: true });
+      }
       await saveContact(contact);
       profile = data; renderNav(); track("sign_up", { role }); location.hash = "#/rewards";
     } catch (err) { setMsg("pm", err.code ? nice(err) : err.message, true); }
@@ -542,7 +563,8 @@ async function editProfile() {
   $view.innerHTML = viewers + profileForm({ ...profile, _phone: local }, profile.role, false) + `<p class="small" style="margin-top:20px"><a class="link" href="#/u/${me.uid}">See your public profile</a></p>`; wireVerify(); wireScorePreview(profile.role); wireContact(); wirePhoto();
   document.getElementById("pf").onsubmit = async e => {
     e.preventDefault(); setMsg("pm", "Saving…");
-    try { const c = readContact(); const data = readProfileForm(profile.role); checkProfile(data); await updateDoc(doc(db, "users", me.uid), data); await saveContact(c); profile = { ...profile, ...data }; setMsg("pm", "Saved."); }
+    try { const c = readContact(); const data = readProfileForm(profile.role); checkProfile(data);
+      if (profile.role === "brand" && !profile.businessSubmitted) { await saveBiz(await readBiz()); data.businessSubmitted = true; } await updateDoc(doc(db, "users", me.uid), data); await saveContact(c); profile = { ...profile, ...data }; setMsg("pm", "Saved."); }
     catch (err) { setMsg("pm", err.code ? nice(err) : err.message, true); }
   };
 }
@@ -554,7 +576,7 @@ async function loadCandidates() {
     getDocs(collection(db, "users", me.uid, "seen"))
   ]);
   const seenIds = new Set(seen.docs.map(d => d.id));
-  return snap.docs.filter(d => d.id !== me.uid && !seenIds.has(d.id) && d.data().name).map(d => ({ id: d.id, ...d.data() }));
+  return snap.docs.filter(d => d.id !== me.uid && !seenIds.has(d.id) && d.data().name && !d.data().claimedBy).map(d => ({ id: d.id, ...d.data() }));
 }
 async function usageLeft() {
   try { const u = await getDoc(doc(db, "usage", me.uid)); const used = u.exists() && u.data().day === today() ? u.data().count : 0; return Math.max(0, dailyLimit() - used); }
@@ -566,6 +588,8 @@ function cardInfo(p, id) {
   return `
     <div class="row" style="justify-content:space-between"><span class="badge ${brand ? "brand" : ""}">${brand ? "Brand" : "Creator"}</span><span class="small muted">${esc(p.country || "")}</span></div>
     <h2 style="margin-top:8px">${esc(p.name)}</h2>
+    ${p.businessSubmitted ? `<div style="margin-top:6px"><span class="chip">Business registration on file</span></div>` : ""}
+    ${p.managedBy ? `<div style="margin-top:6px"><span class="chip teal">Managed by ${esc(p.managedByName || "an agency")}</span></div>` : ""}
     ${scoreChip(p) ? `<div style="margin-top:6px">${scoreChip(p)}</div>` : ""}
     ${p.handle ? `<p class="small muted">${esc(p.handle)}</p>` : ""}
     ${brand && p.category ? `<p class="small" style="margin-top:4px">${esc(p.category)}</p>` : ""}
@@ -643,6 +667,13 @@ async function crush(c) {
   b.set(doc(db, "users", me.uid, "seen", c.id), { v: "crush", at: serverTimestamp() });
   await b.commit();
   setLeft(dailyLimit() - used - 1);
+  if (c.managedBy) {
+    modal(`<div class="center"><h3>${esc(c.name)} is managed by ${esc(c.managedByName || "an agency")}</h3>
+      <p class="small" style="margin-top:8px">Deals, payments and payouts for this creator are handled by the agency. Crush on the agency to start talking.</p>
+      <div class="row" style="justify-content:center;margin-top:16px"><a class="btn" href="#/u/${c.managedBy}" id="go">See the agency</a><button class="btn white" id="later">Keep swiping</button></div></div>`);
+    document.getElementById("go").onclick = closeModal; document.getElementById("later").onclick = closeModal;
+    return true;
+  }
   let mutual = false;
   try { mutual = (await getDoc(doc(db, "likes", c.id + "_" + me.uid))).exists(); } catch { mutual = false; }
   if (mutual) {
@@ -1021,6 +1052,7 @@ function aboutPage() {
     <div class="two" style="margin-top:0">
       <div class="card pad"><h3>Strength in numbers</h3><p class="muted" style="margin-top:6px">Any creator can start a guild and invite others. You belong to one guild at a time. Together, a guild of ten small creators can cover more cohorts than one big name, and brands can pitch a quest to the whole guild at once.</p></div>
       <div class="card pad"><h3>The guild tax</h3><p class="muted" style="margin-top:6px">${GUILD_TAX}% of each member's quest earnings goes to the guild's founder, for finding the work, rallying the guild and keeping standards high. Founders can send announcements to every member and attach quests to them, and every member can post on the guild's bulletin board.</p></div>
+      <div class="card pad"><h3>Agency guilds</h3><p class="muted" style="margin-top:6px">Talent agencies can run an agency guild. Only agency guilds can create creator profiles for the talent on their roster. All fees are paid to the agency, which manages payments and distribution and sets its own share: a default for everyone, and a custom split for each creator it onboards. Creators see their split before they join and on the guild page. Agencies choose how payouts work: through QuestCrush, which pays each creator their split, or managed by the agency outside the platform. Agencies, like brands, must submit their business registration. Only agency guilds can create creator profiles: the agency enters the creator's email, and the creator signs up with it, logs in and completes their own profile to claim it.</p></div>
     </div>
     <div class="row" style="margin-top:20px;gap:10px"><h2 class="display" style="font-size:32px">AI on QuestCrush</h2><span class="badge">Coming soon</span></div>
     <div class="two" style="margin-top:0">
@@ -1259,14 +1291,20 @@ async function guildsPage() {
       <form id="gf" class="stack" style="margin-top:10px">
         <div><label for="g_name">Guild name</label><input id="g_name" required minlength="2" maxlength="40" placeholder="e.g. Manila Mom Runners"></div>
         <div><label for="g_about">What your guild is about</label><textarea id="g_about" maxlength="600" placeholder="Who's in it, the cohorts you reach, the brands you want"></textarea></div>
-        <p class="small muted">Starting a guild makes you its founder. You'll receive the ${GUILD_TAX}% guild tax on members' quest earnings once payouts launch. You can't leave a guild you founded.</p>
+        <div><label>Guild type</label>
+          <label class="card pad" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;box-shadow:none;margin-top:6px"><input type="radio" name="g_type" value="standard" checked style="width:auto;margin-top:3px"><span><b>Standard guild</b><br><span class="small muted">Members are paid directly. You receive a ${GUILD_TAX}% guild tax on members' quest earnings.</span></span></label>
+          <label class="card pad" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;box-shadow:none;margin-top:8px"><input type="radio" name="g_type" value="agency" style="width:auto;margin-top:3px"><span><b>Agency guild</b><br><span class="small muted">All fees for members' quests are paid to the agency. You set the agency's share, with a default and custom splits for each creator you onboard.</span></span></label></div>
+        <div id="g_splitbox" style="display:none"><label for="g_split">Default agency share (% of each creator's earnings)</label><input id="g_split" type="number" min="0" max="100" value="20">
+          <div style="margin-top:10px">${bizFields(!!profile.businessSubmitted)}</div></div>
+        <p class="small muted">Starting a guild makes you its founder. You can't leave a guild you founded.</p>
         <button class="btn" type="submit">Start guild</button><div class="msg" id="gm"></div></form></div>` : ""}
     <h2 class="display" style="font-size:26px;margin-top:28px">${creator ? "Or join one" : "All guilds"}</h2>
     <div class="stack" style="margin-top:12px;max-width:760px">${gs.map(g => `<a class="card pad" href="#/g/${g.id}" style="text-decoration:none;display:block">
-      <div class="row" style="justify-content:space-between"><h3>${esc(g.name)}</h3><span class="chip">Guild</span></div>
+      <div class="row" style="justify-content:space-between"><h3>${esc(g.name)}</h3><span class="chip ${g.type === "agency" ? "teal" : ""}">${g.type === "agency" ? "Agency guild" : "Guild"}</span></div>
       <p class="small muted" style="margin-top:4px">Founded by ${esc(g.ownerName)}</p>
       ${g.about ? `<p class="small" style="margin-top:6px">${esc(g.about.slice(0, 180))}${g.about.length > 180 ? "…" : ""}</p>` : ""}</a>`).join("") || `<p class="muted">No guilds yet.${creator ? " Be the first." : ""}</p>`}</div>`;
   const gf = document.getElementById("gf");
+  if (gf) gf.querySelectorAll('input[name="g_type"]').forEach(r => r.onchange = () => { document.getElementById("g_splitbox").style.display = r.value === "agency" && r.checked ? "" : (r.value === "standard" && r.checked ? "none" : document.getElementById("g_splitbox").style.display); });
   if (gf) gf.onsubmit = async e => {
     e.preventDefault();
     if (!auth.currentUser.emailVerified) return setMsg("gm", "Verify your email first.", true);
@@ -1274,13 +1312,16 @@ async function guildsPage() {
       setMsg("gm", "Creating…");
       const ref = doc(collection(db, "guilds"));
       const b = writeBatch(db);
-      b.set(ref, { name: document.getElementById("g_name").value.trim(), about: document.getElementById("g_about").value.trim(), ownerId: me.uid, ownerName: profile.name, createdAt: serverTimestamp() });
+      const gType = (document.querySelector('input[name="g_type"]:checked') || {}).value === "agency" ? "agency" : "standard";
+      const split = Math.max(0, Math.min(100, Math.round(+document.getElementById("g_split").value || 0)));
+      if (gType === "agency" && !profile.businessSubmitted) { await saveBiz(await readBiz()); await updateDoc(doc(db, "users", me.uid), { businessSubmitted: true }); profile.businessSubmitted = true; }
+      b.set(ref, { name: document.getElementById("g_name").value.trim(), about: document.getElementById("g_about").value.trim(), ownerId: me.uid, ownerName: profile.name, type: gType, defaultSplit: gType === "agency" ? split : 0, distribution: "platform", createdAt: serverTimestamp() });
       b.set(doc(db, "guilds", ref.id, "members", me.uid), { name: profile.name, photo: profile.photo || "", joinedAt: serverTimestamp() });
       b.update(doc(db, "users", me.uid), { guildId: ref.id, guildName: document.getElementById("g_name").value.trim() });
       await b.commit();
       profile.guildId = ref.id;
       location.hash = "#/g/" + ref.id;
-    } catch (err) { setMsg("gm", nice(err), true); }
+    } catch (err) { setMsg("gm", err.code ? nice(err) : err.message, true); }
   };
 }
 
@@ -1296,7 +1337,9 @@ async function guildPage(gid) {
     getDocs(query(collection(db, "quests"), where("guildId", "==", gid))).catch(() => ({ docs: [] }))
   ]);
   const memberIds = ms.docs.map(d => d.id);
-  const profiles = (await Promise.all(memberIds.slice(0, 100).map(id => getDoc(doc(db, "users", id)).then(s => s.exists() ? { id, ...s.data() } : null).catch(() => null)))).filter(Boolean);
+  let roster = [];
+  if (g.type === "agency") { try { roster = (await getDocs(query(collection(db, "users"), where("managedGuild", "==", gid)))).docs.map(d => ({ id: d.id, ...d.data() })).filter(p => !p.claimedBy && !memberIds.includes(p.id)); } catch {} }
+  const profiles = (await Promise.all(memberIds.slice(0, 100).map(id => getDoc(doc(db, "users", id)).then(s => s.exists() ? { id, ...s.data() } : null).catch(() => null)))).filter(Boolean).concat(roster);
   const totalReach = profiles.reduce((s, p) => s + reach(p), 0);
   const cohorts = {}; profiles.forEach(p => (p.niches || []).forEach(n => cohorts[n] = (cohorts[n] || 0) + 1));
   const topCohorts = Object.entries(cohorts).sort((a, b) => b[1] - a[1]).slice(0, 8);
@@ -1308,17 +1351,25 @@ async function guildPage(gid) {
     try { const ps = await getDocs(query(collection(db, "guilds", gid, "posts"), orderBy("at", "desc"), limit(30))); posts = ps.docs.map(d => ({ id: d.id, ...d.data() })); } catch {}
     try { const bs = await getDocs(query(collection(db, "guilds", gid, "board"), orderBy("at", "desc"), limit(100))); board = bs.docs.map(d => ({ id: d.id, ...d.data() })); } catch {}
   }
+  const agency = g.type === "agency";
+  let mySplit = null, splits = {};
+  if (agency && owner) { try { (await getDocs(collection(db, "guilds", gid, "splits"))).docs.forEach(d => splits[d.id] = d.data().share); } catch {} }
+  if (agency && member && !owner) { try { const sd = await getDoc(doc(db, "guilds", gid, "splits", me.uid)); mySplit = sd.exists() ? sd.data().share : null; } catch {} }
+  const agencyShare = mySplit ?? (g.defaultSplit || 0);
   const inviteUrl = `${location.origin}/#/g/${gid}`;
   const canJoin = profile.role === "creator" && !profile.guildId;
   $view.innerHTML = `<div style="max-width:900px">
-    <div class="row" style="justify-content:space-between"><div><span class="badge">Guild</span><h1 style="font-size:40px;margin-top:8px">${esc(g.name)}</h1></div>
+    <div class="row" style="justify-content:space-between"><div><span class="badge">${agency ? "Agency guild" : "Guild"}</span><h1 style="font-size:40px;margin-top:8px">${esc(g.name)}</h1></div>
       <div class="row">${canJoin ? `<button class="btn" id="gj">Join guild</button>` : ""}${member && !owner ? `<button class="btn white small" id="gl">Leave guild</button>` : ""}${profile.role === "brand" ? `<a class="btn teal" href="#/qnew/${gid}">Pitch a quest to this guild</a>` : ""}</div></div>
-    <p class="muted" style="margin-top:4px">Founded by <a class="link" href="#/u/${g.ownerId}">${esc(g.ownerName)}</a>${g.about ? ` · ${esc(g.about)}` : ""}</p>
+    <p class="muted" style="margin-top:4px">${agency ? "Agency" : "Founded by"} <a class="link" href="#/u/${g.ownerId}">${esc(g.ownerName)}</a>${g.about ? ` · ${esc(g.about)}` : ""}</p>
+    ${agency && canJoin ? `<label class="card pad" style="display:flex;gap:10px;align-items:flex-start;margin-top:12px;box-shadow:none;cursor:pointer;background:var(--yellow)"><input type="checkbox" id="gat" style="width:auto;margin-top:3px"><span class="small"><b>Agency terms.</b> All fees for my quests while I'm in this guild are paid to ${esc(g.ownerName)}. The agency pays me my share under its split: the agency keeps ${g.defaultSplit || 0}% by default, unless it sets a custom split for me, which I'll see here.</span></label>` : ""}
+    ${agency && member && !owner ? `<div class="card pad" style="margin-top:12px;background:var(--yellow)"><b>Your split</b><p class="small" style="margin-top:4px">Fees for your quests are paid to ${esc(g.ownerName)}, which manages payments and distribution. ${g.distribution === "external" ? "The agency pays you directly, outside QuestCrush." : "QuestCrush distributes your share to you."} You keep <b>${100 - agencyShare}%</b> and the agency keeps <b>${agencyShare}%</b>${mySplit == null ? " (the agency's default)" : " (a custom split for you)"}.</p></div>` : ""}
     <div class="msg" id="gjm"></div>
     <div class="steps" style="margin-top:18px">
       <div class="card pad"><p class="small muted">Members</p><p class="display" style="font-size:34px">${memberIds.length}</p></div>
       <div class="card pad"><p class="small muted">Combined followers (self-reported)</p><p class="display" style="font-size:34px">${fmtNum(totalReach)}</p></div>
-      <div class="card pad"><p class="small muted">Guild tax to founder</p><p class="display" style="font-size:34px">${GUILD_TAX}%</p><p class="small muted">of members' quest earnings</p></div>
+      ${agency ? `<div class="card pad"><p class="small muted">Agency share (default)</p><p class="display" style="font-size:34px">${g.defaultSplit || 0}%</p><p class="small muted">All fees are paid to the agency · payouts ${g.distribution === "external" ? "managed by the agency outside QuestCrush" : "distributed through QuestCrush"}</p></div>`
+        : `<div class="card pad"><p class="small muted">Guild tax to founder</p><p class="display" style="font-size:34px">${GUILD_TAX}%</p><p class="small muted">of members' quest earnings</p></div>`}
     </div>
     <div class="two" style="margin-top:14px">
       <div class="card pad"><h3>Cohorts this guild reaches</h3><div style="margin-top:8px">${topCohorts.map(([n, c]) => `<span class="chip yellow">${esc(n)} · ${c}</span>`).join("") || `<p class="small muted">Members haven't picked niches yet.</p>`}</div></div>
@@ -1341,8 +1392,62 @@ async function guildPage(gid) {
         <p style="white-space:pre-wrap;margin-top:2px">${esc(p.text)}</p></div>`).join("") || `<p class="small muted">No posts yet. Start the conversation.</p>`}</div></div>` : ""}
     <div class="card pad" style="margin-top:14px"><h3>Guild quests</h3><p class="small muted">Quests brands pitched to this guild. Only members can join.</p>
       <div style="margin-top:8px">${guildQuests.map(q => `<p style="margin-top:6px"><a class="link" href="#/q/${q.id}">${esc(q.title)}</a> <span class="small muted">· ${esc(q.brandName)} · ${statusChip(q)}</span></p>`).join("") || `<p class="small muted">None yet.</p>`}</div></div>
+    ${agency && owner ? `<div class="card pad" style="margin-top:14px"><h3>Add a creator to your roster</h3>
+      <p class="small muted">Only agency guilds can create creator profiles. Profiles you create are managed by your agency: brands see them in Discover and Browse, and are pointed to your agency for deals, payments and payouts.</p>
+      <form id="rf" class="stack" style="margin-top:10px">
+        <div class="two"><div><label for="r_email">Creator's email</label><input id="r_email" type="email" required placeholder="creator@email.com"></div>
+          <div class="small muted" style="align-self:end">The creator signs up at QuestCrush with this email, logs in and completes their profile. Until then, the profile shows as pending.</div></div>
+        <div class="two"><div><label for="r_name">Creator name</label><input id="r_name" required maxlength="60"></div>
+          <div><label for="r_cc">Country</label><select id="r_cc" required><option value="">Select</option>${COUNTRIES.map(([c, n]) => `<option value="${c}">${n}</option>`).join("")}</select></div></div>
+        <div><label for="r_bio">About the creator</label><textarea id="r_bio" maxlength="600"></textarea></div>
+        <div><label>Niches</label><div>${NICHES.map(n => `<label class="chip" style="cursor:pointer;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="rniche" value="${n}" style="width:auto"> ${n}</label>`).join("")}</div></div>
+        <div><label>Platforms (at least one handle)</label><div class="stack" style="margin-top:0">${PLATFORMS.map(([k, l]) => `<div class="row" style="gap:8px;flex-wrap:nowrap"><span class="chip" style="margin:0;min-width:96px">${l}</span><input id="rh_${k}" placeholder="@handle" style="flex:1.3;min-width:0"><input id="rf_${k}" type="number" min="0" placeholder="Followers" style="flex:1;min-width:0"></div>`).join("")}</div></div>
+        <button class="btn" type="submit">Create creator profile</button><div class="msg" id="rm"></div></form>
+      ${roster.length ? `<h3 style="margin-top:16px">Your roster</h3><div style="margin-top:8px">${roster.map(p => `<span class="chip yellow"><a href="#/u/${p.id}" style="color:inherit">${esc(p.name)}</a> · ${fmtNum(reach(p))} · pending sign-up <button class="link small" data-rdel="${p.id}">Remove</button></span>`).join("")}</div>` : ""}</div>` : ""}
+    ${agency && owner ? `<div class="card pad" style="margin-top:14px"><h3>Payment splits</h3>
+      <p class="small muted">All fees for your members' and roster creators' quests are paid to your agency, and your agency manages payments and distribution to creators. Set how much the agency keeps from each creator's earnings. Leave a creator blank to use the default.</p>
+      <form id="dsf" class="row" style="margin-top:10px;gap:8px;flex-wrap:nowrap"><label class="small" style="margin:0">Default agency share</label><input id="dsv" type="number" min="0" max="100" value="${g.defaultSplit || 0}" style="max-width:90px"><span class="small">%</span><button class="btn small" type="submit">Save default</button></form>
+      <form id="dbf" class="row" style="margin-top:10px;gap:8px;flex-wrap:nowrap"><label class="small" style="margin:0">Payout distribution</label><select id="dbv" style="max-width:340px"><option value="platform"${g.distribution !== "external" ? " selected" : ""}>Through QuestCrush, to each creator's split</option><option value="external"${g.distribution === "external" ? " selected" : ""}>Managed by our agency outside QuestCrush</option></select><button class="btn small" type="submit">Save</button></form>
+      <div style="overflow-x:auto;margin-top:12px"><table class="tbl"><thead><tr><th>Creator</th><th>Agency keeps</th><th>Creator keeps</th><th></th></tr></thead><tbody>
+        ${profiles.filter(p => p.id !== g.ownerId).map(p => { const sh = splits[p.id]; const eff = sh ?? (g.defaultSplit || 0); return `<tr><td><a class="link" href="#/u/${p.id}">${esc(p.name || "Creator")}</a></td>
+          <td><input type="number" min="0" max="100" data-split="${p.id}" value="${sh ?? ""}" placeholder="${g.defaultSplit || 0} (default)" style="max-width:130px"> %</td><td>${100 - eff}%</td><td><button class="btn small white" data-savesplit="${p.id}">Save</button></td></tr>`; }).join("") || `<tr><td colspan="4" class="muted">Creators who join your agency guild appear here.</td></tr>`}
+      </tbody></table></div><div class="msg" id="spm"></div></div>
+      <style>.tbl{border-collapse:collapse;width:100%;font-size:14px}.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}.tbl th{font-size:12px;color:var(--muted);font-weight:700}</style>` : ""}
     <div class="card pad" style="margin-top:14px"><h3>Members</h3><div style="margin-top:8px">${profiles.map(p => `<a class="chip ${p.id === g.ownerId ? "pink" : "yellow"}" href="#/u/${p.id}" style="text-decoration:none">${esc(p.name || "Creator")}${p.id === g.ownerId ? " · Founder" : ""} · ${fmtNum(reach(p))}</a>`).join("")}</div></div>
   </div>`;
+  const rf = document.getElementById("rf");
+  if (rf) rf.onsubmit = async e => {
+    e.preventDefault();
+    const v = id => (document.getElementById(id)?.value || "").trim();
+    const platforms = PLATFORMS.map(([k]) => k).filter(k => v("rh_" + k)).map(k => ({ p: k, handle: cleanHandle(v("rh_" + k)), followers: Math.max(0, Math.min(1e9, Math.round(+v("rf_" + k) || 0))) }));
+    if (!platforms.length) return setMsg("rm", "Add at least one platform handle.", true);
+    const email = v("r_email").toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setMsg("rm", "Enter the creator's email.", true);
+    try {
+      const pref = doc(collection(db, "users"));
+      const wb = writeBatch(db);
+      wb.set(doc(db, "claims", email), { placeholderId: pref.id, guildId: gid, guildName: g.name, agencyId: me.uid, at: serverTimestamp() });
+      wb.set(pref, { role: "creator", pending: true, name: v("r_name"), bio: v("r_bio"), countryCode: v("r_cc"), country: countryName(v("r_cc")),
+        niches: [...document.querySelectorAll('input[name="rniche"]:checked')].map(i => i.value), platforms, handle: "", photo: "", pastPartners: [], priceMin: 0, priceMax: 0,
+        managedBy: me.uid, managedByName: g.name, managedGuild: gid, guildId: gid, guildName: g.name, termsVersion: TERMS_VERSION, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      await wb.commit();
+      setMsg("rm", `Added. Ask ${v("r_name")} to sign up at ${location.origin} with ${email} to claim and complete their profile.`);
+      setTimeout(() => guildPage(gid), 2500);
+    } catch (err) { setMsg("rm", nice(err), true); }
+  };
+  $view.querySelectorAll("[data-rdel]").forEach(bt => bt.onclick = async () => { try { await deleteDoc(doc(db, "users", bt.dataset.rdel)); guildPage(gid); } catch {} });
+  const dsf = document.getElementById("dsf");
+  const dbf = document.getElementById("dbf");
+  if (dbf) dbf.onsubmit = async e => { e.preventDefault(); try { await updateDoc(doc(db, "guilds", gid), { name: g.name, about: g.about || "", defaultSplit: g.defaultSplit || 0, distribution: document.getElementById("dbv").value }); guildPage(gid); } catch (err) { setMsg("spm", nice(err), true); } };
+  if (dsf) dsf.onsubmit = async e => { e.preventDefault(); try { await updateDoc(doc(db, "guilds", gid), { name: g.name, about: g.about || "", defaultSplit: Math.max(0, Math.min(100, Math.round(+document.getElementById("dsv").value || 0))) }); guildPage(gid); } catch (err) { setMsg("spm", nice(err), true); } };
+  $view.querySelectorAll("[data-savesplit]").forEach(bt => bt.onclick = async () => {
+    const uid = bt.dataset.savesplit, v = $view.querySelector(`[data-split="${uid}"]`).value.trim();
+    try {
+      if (v === "") await deleteDoc(doc(db, "guilds", gid, "splits", uid));
+      else await setDoc(doc(db, "guilds", gid, "splits", uid), { share: Math.max(0, Math.min(100, Math.round(+v))), at: serverTimestamp() });
+      guildPage(gid);
+    } catch (err) { setMsg("spm", nice(err), true); }
+  });
   const bf = document.getElementById("bf");
   if (bf) bf.onsubmit = async e => {
     e.preventDefault();
@@ -1355,7 +1460,8 @@ async function guildPage(gid) {
     if (!auth.currentUser.emailVerified) return setMsg("gjm", "Verify your email first.", true);
     try {
       const b = writeBatch(db);
-      b.set(doc(db, "guilds", gid, "members", me.uid), { name: profile.name, photo: profile.photo || "", joinedAt: serverTimestamp() });
+      if (agency && !document.getElementById("gat").checked) return setMsg("gjm", "Tick the box to accept the agency terms.", true);
+      b.set(doc(db, "guilds", gid, "members", me.uid), agency ? { name: profile.name, photo: profile.photo || "", joinedAt: serverTimestamp(), agencyTermsAccepted: true } : { name: profile.name, photo: profile.photo || "", joinedAt: serverTimestamp() });
       b.update(doc(db, "users", me.uid), { guildId: gid, guildName: g.name });
       await b.commit();
       try { await deleteDoc(doc(db, "users", me.uid, "guildInvites", gid)); } catch {}
@@ -1559,7 +1665,7 @@ async function activePage(kind) {
   }
   $view.innerHTML = `<p class="muted">Loading…</p>`;
   let list = [];
-  try { const s = await getDocs(query(collection(db, "users"), where("role", "==", role), limit(300))); list = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.name && p.id !== me.uid); } catch (e) { $view.innerHTML = `<p class="msg err">${esc(nice(e))}</p>`; return; }
+  try { const s = await getDocs(query(collection(db, "users"), where("role", "==", role), limit(300))); list = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.name && p.id !== me.uid && !p.claimedBy); } catch (e) { $view.innerHTML = `<p class="msg err">${esc(nice(e))}</p>`; return; }
   const ms = p => p.updatedAt?.toMillis?.() || p.createdAt?.toMillis?.() || 0;
   const cutoff = Date.now() - 30 * 864e5;
   list = list.filter(p => ms(p) >= cutoff).sort((a, b) => ms(b) - ms(a));
@@ -1571,6 +1677,33 @@ async function activePage(kind) {
       <div style="margin-top:8px">${role === "creator" ? scoreChip(p) : ""}${(p.niches || []).slice(0, 3).map(n => `<span class="chip">${esc(n)}</span>`).join("")}</div>
       <p class="small muted" style="margin-top:6px">Active ${ago(p)}${role === "creator" && reach(p) ? ` · ${fmtNum(reach(p))} followers` : ""}</p></a>`).join("") || `<p class="muted">No one active in the last 30 days yet.</p>`}</div>`;
 }
+
+// ---------- business registration (brands and agencies) ----------
+const bizFields = done => done ? `<p class="small"><span class="chip teal">Business registration submitted</span> Under review by QuestCrush.</p>` : `<div class="card pad" style="box-shadow:none"><h3>Business registration (required)</h3>
+  <p class="small muted">Brands and agencies must submit their business registration. It's kept private and reviewed by QuestCrush.</p>
+  <div class="two" style="margin-top:8px"><div><label for="b_name">Registered business name</label><input id="b_name" maxlength="120"></div><div><label for="b_num">Registration number</label><input id="b_num" maxlength="60" placeholder="e.g. SEC / DTI / company number"></div></div>
+  <div class="two"><div><label for="b_cc">Country of registration</label><select id="b_cc"><option value="">Select</option>${COUNTRIES.map(([c, n]) => `<option value="${c}">${n}</option>`).join("")}</select></div>
+    <div><label for="b_file">Registration certificate (photo or PDF, max 600 KB)</label><input id="b_file" type="file" accept="image/png,image/jpeg,image/webp,application/pdf"></div></div></div>`;
+async function readBiz() {
+  const v = id => (document.getElementById(id)?.value || "").trim();
+  if (!v("b_name") || !v("b_num") || !v("b_cc")) throw new Error("Add your registered business name, registration number and country.");
+  const f = document.getElementById("b_file").files[0];
+  if (!f) throw new Error("Attach your business registration certificate.");
+  let url;
+  if (f.type === "application/pdf") {
+    if (f.size > 600000) throw new Error("That PDF is over 600 KB. Use a smaller file or a photo of the certificate.");
+    url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
+  } else {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(f); });
+    const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    let q = 0.8; url = c.toDataURL("image/jpeg", q); while (url.length > 800000 && q > 0.3) { q -= 0.1; url = c.toDataURL("image/jpeg", q); }
+  }
+  if (url.length > 850000) throw new Error("That file is too large. Try a smaller photo.");
+  return { regName: v("b_name"), regNumber: v("b_num"), regCountry: v("b_cc"), file: url, fileName: f.name.slice(0, 100), status: "submitted", submittedAt: serverTimestamp() };
+}
+const saveBiz = b => setDoc(doc(db, "users", me.uid, "private", "business"), b);
 
 // ---------- router ----------
 const PUBLIC = ["", "how", "about", "terms", "privacy", "login", "signup", "reset", "active"];
