@@ -141,8 +141,41 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 const FREE_LIKES = 10;
+const BONUS_PER_REFERRAL = 3, BONUS_CAP = 30;
+let myBonus = 0;      // extra daily crushes earned from verified referrals
+const dailyLimit = () => FREE_LIKES + myBonus;
+// Capture ?ref=<uid> from invite links and keep it until sign-up finishes
+(() => {
+  const ref = new URLSearchParams(location.search).get("ref");
+  if (ref && /^[A-Za-z0-9]{10,40}$/.test(ref)) { try { localStorage.setItem("qc-ref", ref); } catch {} try { sessionStorage.setItem("qc-ref", ref); } catch {} }
+})();
+const pendingRef = () => { try { return localStorage.getItem("qc-ref") || sessionStorage.getItem("qc-ref") || ""; } catch { return ""; } };
+const inviteLink = role => `${location.origin}/?ref=${me.uid}#/signup/${role}`;
 const NICHES = ["Beauty","Skincare","Fashion","Food","Fitness","Gaming","Tech","Travel","Parenting","Pets","Home","Finance","Comedy","Music","Education","Lifestyle","Sports","Automotive"];
 const PLATFORMS = [["tiktok","TikTok"],["instagram","Instagram"],["youtube","YouTube"],["x","X"],["facebook","Facebook"],["linkedin","LinkedIn"]];
+// Profile URL per platform, built from the handle the creator enters
+const PROFILE_URL = { tiktok: h => `https://www.tiktok.com/@${h}`, instagram: h => `https://www.instagram.com/${h}`, youtube: h => `https://www.youtube.com/@${h}`,
+  x: h => `https://x.com/${h}`, facebook: h => `https://www.facebook.com/${h}`, linkedin: h => `https://www.linkedin.com/in/${h}` };
+// How much a follower on each platform counts toward the score
+const PLATFORM_WEIGHT = { tiktok: 1, instagram: 1, youtube: 1.1, x: 0.8, facebook: 0.8, linkedin: 0.9 };
+const cleanHandle = h => String(h || "").trim().replace(/^https?:\/\/[^/]+\/(in\/)?@?/i, "").replace(/^@/, "").replace(/[/?#].*$/, "").slice(0, 60);
+const linkedPlatforms = p => (p.platforms || []).filter(x => x.handle);
+// Creator profile score, 0 to 100: reach (max 70) + breadth (max 15) + completeness (max 15)
+function scoreOf(p) {
+  if (p.role !== "creator") return null;
+  const plats = p.platforms || [];
+  let reachPts = 0;
+  for (const x of plats) {
+    const f = Number(x.followers) || 0;
+    if (f > 0) reachPts += Math.min(25, 5 * Math.log10(f + 1)) * (PLATFORM_WEIGHT[x.p] || 0.8) * (x.handle ? 1 : 0.5);
+  }
+  reachPts = Math.min(70, reachPts);
+  const breadth = Math.min(15, linkedPlatforms(p).length * 5);
+  const complete = (p.bio ? 4 : 0) + ((p.niches || []).length ? 4 : 0) + (p.priceMin || p.priceMax ? 3 : 0) + ((p.pastPartners || []).length ? 4 : 0);
+  const total = Math.round(reachPts + breadth + complete);
+  return { total, reach: Math.round(reachPts), breadth, complete, tier: total >= 70 ? "Top creator" : total >= 40 ? "Established" : "Rising" };
+}
+const scoreChip = p => { const s = scoreOf(p); return s ? `<span class="chip ${s.total >= 70 ? "pink" : s.total >= 40 ? "teal" : "yellow"}" title="Profile score: reach ${s.reach}/70, platforms ${s.breadth}/15, profile ${s.complete}/15">★ ${s.total} · ${s.tier}</span>` : ""; };
 const COLORS = ["#FFE600","#00C2B8","#FF2E88","#B9A7FF","#FFB86B","#8BE38B"];
 
 const $view = document.getElementById("view");
@@ -180,7 +213,7 @@ function renderNav() {
     return;
   }
   if (!profile) { $nav.innerHTML = `<button id="so">Log out</button>`; document.getElementById("so").onclick = () => signOut(auth); return; }
-  const tabs = [["discover","Discover"],["browse","Browse"],["matches","Matches"],["me","Profile"]];
+  const tabs = [["discover","Discover"],["browse","Browse"],["matches","Matches"],["quests","Quests"],["me","Profile"]];
   $nav.innerHTML = tabs.map(([k, l]) => `<a href="#/${k}" class="${r === k || (k === "matches" && r === "chat") ? "on" : ""}">${l}</a>`).join("") + `<button id="so">Log out</button>`;
   document.getElementById("so").onclick = () => signOut(auth);
 }
@@ -230,9 +263,9 @@ function howPage() {
   $view.innerHTML = `<div style="max-width:700px" class="stack">
     <h1 style="font-size:44px">How QuestCrush works</h1>
     <p class="lede" style="max-width:none">Deals work better when both sides chose each other. QuestCrush only lets people talk when the interest is mutual.</p>
-    <div class="card pad stack"><h3>For creators</h3><p class="muted">List your platforms, follower counts, niches, rates and the brands you've worked with. Crush on brands you'd genuinely post about.</p></div>
+    <div class="card pad stack"><h3>For creators</h3><p class="muted">Link every platform you post on with your follower counts, niches, rates and the brands you've worked with. Your profile score rises with each platform and your reach. Crush on brands you'd genuinely post about.</p></div>
     <div class="card pad stack"><h3>For brands</h3><p class="muted">Tell creators what you make, your budget per collab and the niches you're after. Crush on creators who fit.</p></div>
-    <div class="card pad stack"><h3>Daily crushes</h3><p class="muted">Everyone gets ${FREE_LIKES} free crushes a day, reset at midnight Manila time. Passing is unlimited. More crushes are coming with QuestCrush Plus.</p></div>
+    <div class="card pad stack"><h3>Daily crushes</h3><p class="muted">Everyone gets ${FREE_LIKES} free crushes a day, reset at midnight Manila time. Passing is unlimited. Each person you invite who joins and verifies their email adds ${BONUS_PER_REFERRAL} crushes a day, up to ${BONUS_CAP} extra.</p></div>
     <div class="card pad stack"><h3>Partners on your profile</h3><p class="muted">Add past partners yourself. When you complete a deal with a match, both of you confirm it, and it appears on both profiles as a verified QuestCrush partnership.</p></div>
     <div class="card pad stack"><h3>Disclosure</h3><p class="muted">Paid posts still need to be labelled as ads on every platform. A genuine match doesn't change that.</p></div>
   </div>`;
@@ -258,6 +291,7 @@ function signupPage(role) {
       <button class="card ${role === "creator" ? "on" : ""}" data-role="creator"><h3>I'm a creator</h3><p class="small muted">Find brands you'd actually post about.</p></button>
       <button class="card ${role === "brand" ? "on" : ""}" data-role="brand"><h3>I'm a brand</h3><p class="small muted">Find creators who already like you.</p></button>
     </div>
+    ${pendingRef() ? `<p class="chip yellow">You were invited. Joining gives the person who invited you extra crushes.</p>` : ""}
     <form id="f" class="stack">
       <div><label for="em">Email</label><input id="em" type="email" autocomplete="email" required></div>
       <div><label for="pw">Password</label><input id="pw" type="password" minlength="8" autocomplete="new-password" required></div>
@@ -317,7 +351,7 @@ function verifyBanner() {
 }
 function wireVerify() {
   const r = document.getElementById("vr"); if (!r) return;
-  r.onclick = async () => { await me.reload(); await me.getIdToken(true); if (auth.currentUser.emailVerified) route(); else setMsg("vm", "Not verified yet. Check your inbox and spam folder.", true); };
+  r.onclick = async () => { await me.reload(); await me.getIdToken(true); if (auth.currentUser.emailVerified) { await creditReferrer(); await loadBonus(); route(); } else setMsg("vm", "Not verified yet. Check your inbox and spam folder.", true); };
   document.getElementById("vs").onclick = async () => { try { await sendEmailVerification(me, { url: location.origin + "/" }); setMsg("vm", "Sent."); } catch (e) { setMsg("vm", nice(e), true); } };
 }
 
@@ -342,12 +376,15 @@ function profileForm(p, role, isNew) {
       <div><label>${brand ? "Niches you want creators in" : "Your niches"}</label>
         <div>${NICHES.map(n => `<label class="chip" style="cursor:pointer;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="niche" value="${n}" style="width:auto"${(p.niches || []).includes(n) ? " checked" : ""}> ${n}</label>`).join("")}</div>
       </div>
-      <div><label>${brand ? "Platforms you want content on, and your own follower counts" : "Your platforms and follower counts"}</label>
-        <div class="two">${PLATFORMS.map(([k, l]) => `
+      <div><label>${brand ? "Platforms you want content on, plus your own accounts" : "Link your platforms"}</label>
+        <p class="small muted" style="margin-bottom:10px">${brand ? "Tick the platforms you want creators on. Add your handles so creators can check you out." : "Add every account you post on. Each linked platform and its followers raise your profile score. Follower counts are self-reported for now; brands can open each link to check."}</p>
+        <div class="stack" style="margin-top:0">${PLATFORMS.map(([k, l]) => `
           <div class="row" style="gap:8px;flex-wrap:nowrap">
-            <label class="chip" style="margin:0;min-width:110px;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="plat" value="${k}" style="width:auto"${plat[k] ? " checked" : ""}> ${l}</label>
-            <input id="f_${k}" type="number" min="0" placeholder="Followers" value="${plat[k]?.followers ?? ""}">
+            <label class="chip" style="margin:0;min-width:116px;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="plat" value="${k}" style="width:auto"${plat[k] ? " checked" : ""}> ${l}</label>
+            <input id="h_${k}" placeholder="@handle" value="${esc(plat[k]?.handle || "")}" style="flex:1.3;min-width:0">
+            <input id="f_${k}" type="number" min="0" placeholder="Followers" value="${plat[k]?.followers ?? ""}" style="flex:1;min-width:0">
           </div>`).join("")}</div>
+        ${brand ? "" : `<p class="small" id="scorePreview" style="margin-top:12px"></p>`}
       </div>
       <div class="two">
         <div><label>${brand ? "Budget per collab, from (USD)" : "Rate per post, from (USD)"}</label><input id="p_min" type="number" min="0" value="${p.priceMin ?? ""}"></div>
@@ -361,7 +398,9 @@ function profileForm(p, role, isNew) {
 function readProfileForm(role) {
   const v = id => (document.getElementById(id)?.value || "").trim();
   const niches = [...document.querySelectorAll('input[name="niche"]:checked')].map(i => i.value);
-  const platforms = [...document.querySelectorAll('input[name="plat"]:checked')].map(i => ({ p: i.value, followers: Number(document.getElementById("f_" + i.value).value) || 0 }));
+  // A platform counts if it's ticked, or has a handle or follower count filled in
+  const platforms = PLATFORMS.map(([k]) => k).filter(k => document.querySelector(`input[name="plat"][value="${k}"]`)?.checked || v("h_" + k) || Number(v("f_" + k)) > 0)
+    .map(k => ({ p: k, handle: cleanHandle(v("h_" + k)), followers: Math.max(0, Math.min(1e9, Number(v("f_" + k)) || 0)) }));
   const brand = role === "brand";
   return {
     role, name: v("p_name"), handle: v("p_handle"), photo: v("p_photo"), bio: v("p_bio"),
@@ -372,6 +411,11 @@ function readProfileForm(role) {
     updatedAt: serverTimestamp()
   };
 }
+function wireScorePreview(role) {
+  const out = document.getElementById("scorePreview"); if (!out || role !== "creator") return;
+  const upd = () => { const sc = scoreOf(readProfileForm(role)); out.innerHTML = `Your profile score: <b>★ ${sc.total}</b> (${sc.tier}). Reach ${sc.reach}/70 · platforms linked ${sc.breadth}/15 · profile ${sc.complete}/15`; };
+  document.getElementById("pf").addEventListener("input", upd); upd();
+}
 function onboarding() {
   if (profile) { location.hash = "#/discover"; return; }
   const role = sessionStorage.getItem("qc-role");
@@ -381,18 +425,20 @@ function onboarding() {
     $view.querySelectorAll("[data-role]").forEach(b => b.onclick = () => { sessionStorage.setItem("qc-role", b.dataset.role); onboarding(); });
     return;
   }
-  $view.innerHTML = profileForm({}, role, true); wireVerify();
+  $view.innerHTML = profileForm({}, role, true); wireVerify(); wireScorePreview(role);
   document.getElementById("pf").onsubmit = async e => {
     e.preventDefault(); setMsg("pm", "Saving…");
     try {
       const data = { ...readProfileForm(role), createdAt: serverTimestamp() };
+      const ref = pendingRef();
+      if (ref && ref !== me.uid) data.referredBy = ref;
       await setDoc(doc(db, "users", me.uid), data);
-      profile = data; renderNav(); location.hash = "#/discover";
+      profile = data; renderNav(); location.hash = "#/quests";
     } catch (err) { setMsg("pm", nice(err), true); }
   };
 }
 async function editProfile() {
-  $view.innerHTML = profileForm(profile, profile.role, false) + `<p class="small" style="margin-top:20px"><a class="link" href="#/u/${me.uid}">See your public profile</a></p>`; wireVerify();
+  $view.innerHTML = profileForm(profile, profile.role, false) + `<p class="small" style="margin-top:20px"><a class="link" href="#/u/${me.uid}">See your public profile</a></p>`; wireVerify(); wireScorePreview(profile.role);
   document.getElementById("pf").onsubmit = async e => {
     e.preventDefault(); setMsg("pm", "Saving…");
     try { const data = readProfileForm(profile.role); await updateDoc(doc(db, "users", me.uid), data); profile = { ...profile, ...data }; setMsg("pm", "Saved."); }
@@ -410,8 +456,8 @@ async function loadCandidates() {
   return snap.docs.filter(d => d.id !== me.uid && !seenIds.has(d.id) && d.data().name).map(d => ({ id: d.id, ...d.data() }));
 }
 async function usageLeft() {
-  try { const u = await getDoc(doc(db, "usage", me.uid)); const used = u.exists() && u.data().day === today() ? u.data().count : 0; return Math.max(0, FREE_LIKES - used); }
-  catch { return FREE_LIKES; }
+  try { const u = await getDoc(doc(db, "usage", me.uid)); const used = u.exists() && u.data().day === today() ? u.data().count : 0; return Math.max(0, dailyLimit() - used); }
+  catch { return dailyLimit(); }
 }
 function cardInfo(p, id) {
   const brand = p.role === "brand";
@@ -419,6 +465,7 @@ function cardInfo(p, id) {
   return `
     <div class="row" style="justify-content:space-between"><span class="badge ${brand ? "brand" : ""}">${brand ? "Brand" : "Creator"}</span><span class="small muted">${esc(p.country || "")}</span></div>
     <h2 style="margin-top:8px">${esc(p.name)}</h2>
+    ${scoreChip(p) ? `<div style="margin-top:6px">${scoreChip(p)}</div>` : ""}
     ${p.handle ? `<p class="small muted">${esc(p.handle)}</p>` : ""}
     ${brand && p.category ? `<p class="small" style="margin-top:4px">${esc(p.category)}</p>` : ""}
     <div class="row" style="margin-top:10px;gap:18px">
@@ -426,7 +473,8 @@ function cardInfo(p, id) {
       ${price ? `<span class="stat"><b>${price}</b> ${brand ? "per collab" : "per post"}</span>` : ""}
     </div>
     <p style="margin-top:10px;font-size:15px;line-height:1.45">${esc(p.bio || "")}</p>
-    <div style="margin-top:10px">${(p.niches || []).map(n => `<span class="chip">${esc(n)}</span>`).join("")}${(p.platforms || []).map(x => `<span class="chip teal">${esc((PLATFORMS.find(q => q[0] === x.p) || [0, x.p])[1])}${x.followers ? " " + fmtNum(x.followers) : ""}</span>`).join("")}</div>
+    <div style="margin-top:10px">${(p.niches || []).map(n => `<span class="chip">${esc(n)}</span>`).join("")}${(p.platforms || []).map(x => { const label = `${esc((PLATFORMS.find(q => q[0] === x.p) || [0, x.p])[1])}${x.followers ? " " + fmtNum(x.followers) : ""}`;
+      return x.handle && PROFILE_URL[x.p] ? `<a class="chip teal" href="${esc(PROFILE_URL[x.p](x.handle))}" target="_blank" rel="noopener nofollow" style="text-decoration:none">${label} ↗</a>` : `<span class="chip teal">${label}</span>`; }).join("")}</div>
     ${(p.pastPartners || []).length ? `<p class="small muted" style="margin-top:8px">Past partners: ${p.pastPartners.map(esc).join(", ")}</p>` : ""}`;
 }
 
@@ -487,13 +535,13 @@ async function crush(c) {
   const uRef = doc(db, "usage", me.uid);
   const u = await getDoc(uRef);
   const used = u.exists() && u.data().day === today() ? u.data().count : 0;
-  if (used >= FREE_LIKES) { paywall(); return false; }
+  if (used >= dailyLimit()) { paywall(); return false; }
   const b = writeBatch(db);
   b.set(uRef, { day: today(), count: used + 1 });
   b.set(doc(db, "likes", me.uid + "_" + c.id), { from: me.uid, to: c.id, at: serverTimestamp() });
   b.set(doc(db, "users", me.uid, "seen", c.id), { v: "crush", at: serverTimestamp() });
   await b.commit();
-  setLeft(FREE_LIKES - used - 1);
+  setLeft(dailyLimit() - used - 1);
   let mutual = false;
   try { mutual = (await getDoc(doc(db, "likes", c.id + "_" + me.uid))).exists(); } catch { mutual = false; }
   if (mutual) {
@@ -514,9 +562,10 @@ async function crush(c) {
   return true;
 }
 function paywall() {
-  modal(`<span class="badge">QuestCrush Plus</span><h2 class="display" style="font-size:28px;margin-top:10px">You've used today's ${FREE_LIKES} crushes</h2>
-    <p class="muted" style="margin-top:8px">Free crushes reset at midnight Manila time. QuestCrush Plus, with more crushes a day, is coming soon.</p>
-    <div class="row" style="margin-top:18px"><button class="btn yellow" id="wl">Tell me when Plus launches</button><button class="link" id="cl">Close</button></div><div class="msg" id="wm"></div>`);
+  modal(`<span class="badge">QuestCrush Plus</span><h2 class="display" style="font-size:28px;margin-top:10px">You've used today's ${dailyLimit()} crushes</h2>
+    <p class="muted" style="margin-top:8px">Crushes reset at midnight Manila time. Invite friends to earn ${BONUS_PER_REFERRAL} more crushes a day for each one who joins. QuestCrush Plus is coming soon.</p>
+    <div class="row" style="margin-top:18px"><a class="btn" href="#/quests" id="gq">Invite and earn crushes</a><button class="btn yellow small" id="wl">Tell me about Plus</button><button class="link" id="cl">Close</button></div><div class="msg" id="wm"></div>`);
+  document.getElementById("gq").onclick = closeModal;
   document.getElementById("cl").onclick = closeModal;
   document.getElementById("wl").onclick = async () => { try { await setDoc(doc(db, "waitlist", me.uid), { email: me.email, role: profile.role, at: serverTimestamp() }); } catch {} setMsg("wm", "You're on the list."); };
 }
@@ -529,6 +578,7 @@ async function browse() {
       <div style="flex:1;min-width:150px"><label>Platform</label><select id="fp"><option value="">Any</option>${PLATFORMS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></div>
       <div style="flex:1;min-width:150px"><label>Min. followers</label><input id="ff" type="number" min="0" placeholder="0"></div>
       <div style="flex:1;min-width:150px"><label>Country</label><input id="fc" placeholder="Any"></div>
+      ${profile.role === "brand" ? `<div style="flex:1;min-width:150px"><label>Min. profile score</label><select id="fs"><option value="0">Any</option><option value="40">40+ Established</option><option value="70">70+ Top</option></select></div>` : ""}
     </div></div>
     <div class="grid" id="g"><p class="muted">Loading…</p></div>`;
   wireVerify();
@@ -538,7 +588,9 @@ async function browse() {
   const render = () => {
     const n = document.getElementById("fn").value, p = document.getElementById("fp").value;
     const f = Number(document.getElementById("ff").value) || 0, c = document.getElementById("fc").value.trim().toLowerCase();
-    const list = cands.filter(x => (!n || (x.niches || []).includes(n)) && (!p || (x.platforms || []).some(q => q.p === p)) && reach(x) >= f && (!c || (x.country || "").toLowerCase().includes(c)));
+    const minScore = Number(document.getElementById("fs")?.value || 0);
+    const list = cands.filter(x => (!n || (x.niches || []).includes(n)) && (!p || (x.platforms || []).some(q => q.p === p)) && reach(x) >= f && (!c || (x.country || "").toLowerCase().includes(c)) && (scoreOf(x)?.total ?? 100) >= minScore)
+      .sort((a, b) => (scoreOf(b)?.total ?? 0) - (scoreOf(a)?.total ?? 0));
     g.innerHTML = list.map(x => `<div class="card" style="overflow:hidden">${avatar(x, x.id).replace('class="avatar ', 'style="border:0;border-bottom:2px solid var(--navy);border-radius:0;aspect-ratio:4/3" class="avatar ')}
       <div class="pad" style="padding:16px">${cardInfo(x, x.id).replace(/<p style="margin-top:10px;font-size:15px[^>]*>[\s\S]*?<\/p>/, "")}
       <div class="row" style="margin-top:12px;justify-content:space-between"><a class="link small" href="#/u/${x.id}">View</a>
@@ -553,7 +605,7 @@ async function browse() {
       try { await setDoc(doc(db, "users", me.uid, "seen", x.id), { v: "pass", at: serverTimestamp() }); cands.splice(cands.indexOf(x), 1); render(); } catch (e) { alertBox(nice(e)); }
     });
   };
-  ["fn", "fp", "ff", "fc"].forEach(id => document.getElementById(id).oninput = render);
+  ["fn", "fp", "ff", "fc", "fs"].forEach(id => { const el = document.getElementById(id); if (el) el.oninput = render; });
   render();
 }
 
@@ -567,6 +619,12 @@ async function profilePage(uid) {
   try {
     const ps = await getDocs(query(collection(db, "partnerships"), where("users", "array-contains", uid)));
     partners = ps.docs.map(d => { const x = d.data(); const oid = x.users.find(u => u !== uid); return { id: oid, name: x.names?.[oid] || "Member" }; });
+  } catch {}
+  let invited = [], inviter = null;
+  try {
+    const rs = await getDocs(query(collection(db, "referrals"), where("referrer", "==", uid)));
+    invited = rs.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (p.referredBy) { const r = await getDoc(doc(db, "users", p.referredBy)); if (r.exists()) inviter = { id: p.referredBy, name: r.data().name }; }
   } catch {}
   const isMe = me && uid === me.uid;
   const brand = p.role === "brand";
@@ -582,6 +640,19 @@ async function profilePage(uid) {
             <p class="small muted" style="margin:12px 0 6px">Past partners (self-reported)</p>
             ${(p.pastPartners || []).length ? p.pastPartners.map(x => `<span class="chip">${esc(x)}</span>`).join("") : `<p class="small muted">None listed.</p>`}
           </div>
+        </div>
+        ${scoreOf(p) ? (() => { const sc = scoreOf(p); const bar = (v, m, c) => `<div style="height:10px;background:var(--soft);border-radius:6px;overflow:hidden;margin-top:4px"><div style="height:100%;width:${Math.round(v / m * 100)}%;background:${c}"></div></div>`;
+          return `<div class="card pad" style="margin-top:22px"><div class="row" style="justify-content:space-between"><h3>Profile score</h3><span class="display" style="font-size:28px;color:var(--pink)">★ ${sc.total}</span></div>
+            <p class="small muted">${sc.tier} · based on linked platforms and self-reported followers</p>
+            <div style="margin-top:12px" class="small">Reach ${sc.reach}/70${bar(sc.reach, 70, "var(--pink)")}</div>
+            <div style="margin-top:10px" class="small">Platforms linked ${sc.breadth}/15${bar(sc.breadth, 15, "var(--teal)")}</div>
+            <div style="margin-top:10px" class="small">Profile complete ${sc.complete}/15${bar(sc.complete, 15, "var(--yellow)")}</div>
+            ${isMe && sc.total < 100 ? `<p class="small" style="margin-top:12px"><a class="link" href="#/me">Link more platforms to raise it</a></p>` : ""}</div>`; })() : ""}
+        <div class="card pad" style="margin-top:22px">
+          <h3>Network</h3>
+          ${inviter ? `<p class="small" style="margin-top:10px">Invited by <a class="link" href="#/u/${inviter.id}">${esc(inviter.name)}</a></p>` : ""}
+          <p class="small muted" style="margin:12px 0 6px">Brought to QuestCrush</p>
+          ${invited.length ? invited.map(x => `<a class="chip ${x.role === "brand" ? "teal" : "yellow"}" href="#/u/${x.id}" style="text-decoration:none">${esc(x.name || "Member")} · ${x.role === "brand" ? "Brand" : "Creator"}</a>`).join("") : `<p class="small muted">No one yet.</p>`}
         </div>
       </div></div>
       <style>@media (max-width:700px){ .pp{ grid-template-columns:1fr !important; } }</style>`;
@@ -652,6 +723,96 @@ async function chatPage(id) {
   };
 }
 
+// ---------- referrals ----------
+async function loadBonus() {
+  try { const c = await getDoc(doc(db, "credits", me.uid)); myBonus = c.exists() ? Math.min((c.data().referrals || 0) * BONUS_PER_REFERRAL, BONUS_CAP) : 0; }
+  catch { myBonus = 0; }
+}
+// Once an invited member has verified their email, credit the person who invited them (one time only)
+async function creditReferrer() {
+  if (!profile?.referredBy || !auth.currentUser?.emailVerified) return;
+  try {
+    const mine = doc(db, "referrals", me.uid);
+    if ((await getDoc(mine)).exists()) return;
+    const cRef = doc(db, "credits", profile.referredBy);
+    const c = await getDoc(cRef);
+    const b = writeBatch(db);
+    b.set(mine, { referrer: profile.referredBy, role: profile.role, name: profile.name, at: serverTimestamp() });
+    b.set(cRef, { referrals: (c.exists() ? c.data().referrals || 0 : 0) + 1 });
+    await b.commit();
+  } catch { /* already credited or inviter missing */ }
+}
+
+// ---------- starter quests ----------
+async function questsPage() {
+  $view.innerHTML = `<p class="muted">Loading…</p>`;
+  const brand = profile.role === "brand";
+  const [refs, seen, matches] = await Promise.all([
+    getDocs(query(collection(db, "referrals"), where("referrer", "==", me.uid))).catch(() => ({ docs: [] })),
+    getDocs(query(collection(db, "users", me.uid, "seen"), where("v", "==", "crush"), limit(1))).catch(() => ({ size: 0 })),
+    getDocs(query(collection(db, "matches"), where("users", "array-contains", me.uid))).catch(() => ({ docs: [] }))
+  ]);
+  await loadBonus();
+  const ref = refs.docs.map(d => d.data());
+  const nBrands = ref.filter(r => r.role === "brand").length, nCreators = ref.filter(r => r.role === "creator").length;
+  const profileDone = !!(profile.bio && (profile.niches || []).length && (profile.platforms || []).length);
+  const partnered = matches.docs.some(d => { const m = d.data(); return m.partnered && Object.values(m.partnered).filter(Boolean).length === 2; });
+  const q = brand ? [
+    { t: "Complete your brand profile", d: "Add your story, niches you want and platforms.", done: profileDone, go: "#/me" },
+    { t: "Verify your email", d: "Unlocks crushing and messaging.", done: !!auth.currentUser.emailVerified, go: "" },
+    { t: "Make your first crush", d: "Swipe right on a creator you'd love to work with.", done: (seen.size || 0) > 0, go: "#/discover" },
+    { t: "Get your first match", d: "When a creator crushes back.", done: matches.docs.length > 0, go: "#/discover" },
+    { t: "Bring 3 creators", d: "Invite creators you already like. Counts when they join and verify.", done: nCreators >= 3, prog: `${Math.min(nCreators, 3)}/3`, invite: "creator" },
+    { t: "Bring another brand", d: "Know a brand that should be here? Invite them.", done: nBrands >= 1, prog: `${Math.min(nBrands, 1)}/1`, invite: "brand" },
+    { t: "Close your first partnership", d: "Mark it in the chat. Both sides confirm.", done: partnered, go: "#/matches" }
+  ] : [
+    { t: "Complete your profile", d: "Add your bio, niches and platforms with follower counts.", done: profileDone, go: "#/me" },
+    { t: "List your past brand partners", d: "Brands trust creators with a track record.", done: (profile.pastPartners || []).length > 0, go: "#/me" },
+    { t: "Verify your email", d: "Unlocks crushing and messaging.", done: !!auth.currentUser.emailVerified, go: "" },
+    { t: "Make your first crush", d: "Swipe right on a brand you'd genuinely post about.", done: (seen.size || 0) > 0, go: "#/discover" },
+    { t: "Get your first match", d: "When a brand crushes back.", done: matches.docs.length > 0, go: "#/discover" },
+    { t: "Invite a brand you love", d: "Counts when they join and verify.", done: nBrands >= 1, prog: `${Math.min(nBrands, 1)}/1`, invite: "brand" },
+    { t: "Bring 3 creator friends", d: "Counts when they join and verify.", done: nCreators >= 3, prog: `${Math.min(nCreators, 3)}/3`, invite: "creator" },
+    { t: "Close your first partnership", d: "Mark it in the chat. Both sides confirm.", done: partnered, go: "#/matches" }
+  ];
+  const doneN = q.filter(x => x.done).length;
+  const pct = Math.round(doneN / q.length * 100);
+  const brandMsg = `Hi, I'd love to work with your brand. I'm on QuestCrush, where brands and creators pick each other. Join here and you'll see the creators who already want to work with you: ${inviteLink("brand")}`;
+  const creatorMsg = `I'm finding brand deals on QuestCrush, where brands and creators pick each other. Join with my link: ${inviteLink("creator")}`;
+  $view.innerHTML = `${verifyBanner()}
+    <div class="row" style="justify-content:space-between;align-items:flex-end">
+      <div><span class="badge">Starter quests</span><h1 style="font-size:40px;margin-top:10px">Level up your QuestCrush</h1></div>
+      <span class="counter">♥ ${dailyLimit()} crushes a day${myBonus ? ` (+${myBonus} earned)` : ""}</span>
+    </div>
+    <div class="card" style="margin-top:20px;height:22px;overflow:hidden;box-shadow:3px 3px 0 var(--navy)"><div style="height:100%;width:${pct}%;background:var(--pink);transition:width .4s"></div></div>
+    <p class="small muted" style="margin-top:8px">${doneN} of ${q.length} done</p>
+    <div class="stack" style="margin-top:22px;max-width:760px">${q.map(x => `
+      <div class="card pad row" style="flex-wrap:nowrap;align-items:flex-start;${x.done ? "background:var(--soft)" : ""}">
+        <div class="num" style="flex:none;margin:0;background:${x.done ? "var(--teal)" : "#fff"}">${x.done ? "✓" : ""}</div>
+        <div style="flex:1;min-width:0">
+          <div class="row" style="justify-content:space-between"><h3>${esc(x.t)}</h3>${x.prog ? `<span class="chip" style="margin:0">${x.prog}</span>` : ""}</div>
+          <p class="small muted" style="margin-top:4px">${esc(x.d)}${x.invite ? ` Each one adds +${BONUS_PER_REFERRAL} crushes a day.` : ""}</p>
+          ${!x.done && x.go ? `<p style="margin-top:10px"><a class="btn small white" href="${x.go}">Go</a></p>` : ""}
+          ${x.invite ? `<div class="row" style="margin-top:10px;gap:8px">
+            <button class="btn small" data-copy="${x.invite}">Copy invite link</button>
+            <a class="btn small white" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(x.invite === "brand" ? brandMsg : creatorMsg)}">WhatsApp</a>
+            <a class="btn small white" href="mailto:?subject=${encodeURIComponent(x.invite === "brand" ? "Creators want to work with you" : "Join me on QuestCrush")}&body=${encodeURIComponent(x.invite === "brand" ? brandMsg : creatorMsg)}">Email</a>
+            ${navigator.share ? `<button class="btn small white" data-share="${x.invite}">Share</button>` : ""}
+          </div>` : ""}
+        </div>
+      </div>`).join("")}</div>
+    <div class="card pad" style="margin-top:30px;max-width:760px;background:var(--yellow)">
+      <span class="badge">Referral rewards</span>
+      <h2 class="display" style="font-size:26px;margin-top:10px">Earn from the people you bring</h2>
+      <p style="margin-top:8px">Today: every person you invite who joins and verifies adds ${BONUS_PER_REFERRAL} crushes a day to your limit, up to ${BONUS_CAP} extra.</p>
+      <p style="margin-top:8px">When Quests launch: you earn 5% of what your invited creators earn from quests, and 5% of quest budgets your invited brands fund. It's paid from QuestCrush's fee, never taken from them. Only people you invite directly count.</p>
+      <p class="small" style="margin-top:12px"><b>${ref.length}</b> people joined through you: ${nCreators} creator${nCreators === 1 ? "" : "s"}, ${nBrands} brand${nBrands === 1 ? "" : "s"}. <a class="link" href="#/u/${me.uid}">See them on your profile</a></p>
+    </div>`;
+  wireVerify();
+  $view.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(inviteLink(b.dataset.copy)); b.textContent = "Copied"; } catch { prompt("Copy your invite link:", inviteLink(b.dataset.copy)); } });
+  $view.querySelectorAll("[data-share]").forEach(b => b.onclick = () => navigator.share({ title: "QuestCrush", text: b.dataset.share === "brand" ? brandMsg : creatorMsg }).catch(() => {}));
+}
+
 // ---------- router ----------
 const PUBLIC = ["", "how", "terms", "privacy", "login", "signup", "reset"];
 async function route() {
@@ -676,6 +837,7 @@ async function route() {
     if (r === "chat" && arg) return await chatPage(arg);
     if (r === "u" && arg) return await profilePage(arg);
     if (r === "me") return await editProfile();
+    if (r === "quests") return await questsPage();
     location.hash = "#/discover";
   } catch (e) {
     $view.innerHTML = `<p class="msg err">Something went wrong: ${esc(nice(e))}</p>`;
@@ -684,7 +846,10 @@ async function route() {
 window.addEventListener("hashchange", route);
 onAuthStateChanged(auth, async u => {
   me = u; profile = null;
-  if (u) { try { const s = await getDoc(doc(db, "users", u.uid)); profile = s.exists() ? s.data() : null; } catch { profile = null; } }
+  if (u) {
+    try { const s = await getDoc(doc(db, "users", u.uid)); profile = s.exists() ? s.data() : null; } catch { profile = null; }
+    if (profile) { await creditReferrer(); await loadBonus(); try { localStorage.removeItem("qc-ref"); sessionStorage.removeItem("qc-ref"); } catch {} }
+  }
   route();
 });
 </script>
