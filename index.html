@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>QuestCrush · Brands and creators who pick each other</title>
+<meta name="description" content="QuestCrush matches brands and creators who genuinely pick each other. Swipe, match, and talk work and fees.">
+<meta property="og:title" content="QuestCrush">
+<meta property="og:description" content="Brands and creators who pick each other.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --navy:#1B1464; --pink:#FF2E88; --teal:#00C2B8; --yellow:#FFE600; --ink:#14112e; --muted:#5f5b7a; --line:#e6e3f2; --soft:#f6f4fc; --red:#d70015; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { background:#fff; color:var(--ink); font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; -webkit-font-smoothing:antialiased; }
+  body { min-height:100vh; display:flex; flex-direction:column; }
+  a { color:inherit; }
+  button { font:inherit; cursor:pointer; }
+  .display { font-family:"Archivo Black", Inter, sans-serif; letter-spacing:-0.01em; }
+  header.top { display:flex; justify-content:space-between; align-items:center; padding:14px 20px; gap:12px; border-bottom:1px solid var(--line); position:sticky; top:0; background:rgba(255,255,255,.94); backdrop-filter:blur(8px); z-index:20; }
+  .brand { display:flex; align-items:center; text-decoration:none; }
+  nav.tabs { display:flex; gap:4px; align-items:center; flex-wrap:wrap; }
+  nav.tabs a, nav.tabs button { text-decoration:none; color:var(--muted); background:none; border:0; padding:8px 12px; border-radius:999px; font-size:14px; font-weight:600; }
+  nav.tabs a.on { background:var(--navy); color:#fff; }
+  nav.tabs a:hover:not(.on), nav.tabs button:hover { color:var(--ink); background:var(--soft); }
+  main { flex:1; width:100%; max-width:1080px; margin:0 auto; padding:28px 20px 80px; }
+  h1 { font-family:"Archivo Black", Inter, sans-serif; font-size:clamp(34px,6vw,64px); line-height:1.02; letter-spacing:-0.02em; }
+  h2 { font-size:22px; font-weight:700; letter-spacing:-0.01em; }
+  h3 { font-size:17px; font-weight:700; }
+  .muted { color:var(--muted); }
+  .small { font-size:13px; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:3px solid var(--navy); background:var(--pink); color:#fff; font-weight:700; font-size:15px; padding:12px 22px; border-radius:999px; text-decoration:none; box-shadow:4px 4px 0 var(--navy); transition:transform .08s, box-shadow .08s; }
+  .btn:hover { transform:translate(-1px,-1px); box-shadow:5px 5px 0 var(--navy); }
+  .btn:active { transform:translate(3px,3px); box-shadow:1px 1px 0 var(--navy); }
+  .btn.yellow { background:var(--yellow); color:var(--navy); }
+  .btn.teal { background:var(--teal); color:var(--navy); }
+  .btn.white { background:#fff; color:var(--navy); }
+  .btn.small { padding:8px 14px; font-size:13px; box-shadow:3px 3px 0 var(--navy); border-width:2px; }
+  .btn[disabled] { opacity:.5; pointer-events:none; }
+  .link { background:none; border:0; color:var(--navy); font-weight:600; text-decoration:underline; text-underline-offset:3px; padding:0; }
+  .card { border:2px solid var(--navy); border-radius:20px; background:#fff; box-shadow:5px 5px 0 var(--navy); }
+  .pad { padding:22px; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .grid { display:grid; gap:18px; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); }
+  .chip { display:inline-block; font-size:12px; font-weight:600; padding:4px 10px; border-radius:999px; background:var(--soft); color:var(--navy); border:1px solid var(--line); margin:0 6px 6px 0; }
+  .chip.pink { background:#ffe3f0; border-color:#ffc2dd; }
+  .chip.teal { background:#d9f7f5; border-color:#aeeeea; }
+  .chip.yellow { background:#fff8b3; border-color:#f3e86a; }
+  label { display:block; font-size:13px; font-weight:600; color:var(--navy); margin-bottom:6px; }
+  input, textarea, select { width:100%; font:inherit; font-size:16px; padding:12px 14px; border:2px solid var(--line); border-radius:14px; background:#fff; color:var(--ink); }
+  input:focus, textarea:focus, select:focus { outline:none; border-color:var(--teal); }
+  textarea { min-height:100px; resize:vertical; }
+  .stack > * + * { margin-top:16px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:640px) { .two { grid-template-columns:1fr; } }
+  .msg { font-size:14px; margin-top:10px; min-height:20px; }
+  .msg.err { color:var(--red); }
+  .center { text-align:center; }
+  .auth { max-width:440px; margin:4vh auto 0; }
+  .avatar { width:100%; aspect-ratio:1/1; border-radius:16px; display:flex; align-items:center; justify-content:center; font-family:"Archivo Black", sans-serif; font-size:64px; color:var(--navy); overflow:hidden; border:2px solid var(--navy); }
+  .avatar img { width:100%; height:100%; object-fit:cover; }
+  .avatar.sm { width:48px; height:48px; font-size:20px; border-radius:12px; flex:none; }
+  .badge { display:inline-block; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; padding:3px 8px; border-radius:6px; background:var(--navy); color:#fff; }
+  .badge.brand { background:var(--teal); color:var(--navy); }
+  /* swipe deck */
+  .deck { position:relative; max-width:400px; margin:0 auto; height:600px; }
+  .swipe { position:absolute; inset:0; touch-action:none; user-select:none; cursor:grab; overflow:hidden; display:flex; flex-direction:column; }
+  .swipe .avatar { border:0; border-bottom:2px solid var(--navy); border-radius:18px 18px 0 0; aspect-ratio:auto; height:270px; flex:none; font-size:96px; }
+  .swipe .info { padding:18px 20px; overflow:auto; flex:1; }
+  .stamp { position:absolute; top:24px; padding:6px 14px; border:4px solid; border-radius:10px; font-family:"Archivo Black", sans-serif; font-size:28px; opacity:0; transform:rotate(-12deg); pointer-events:none; background:rgba(255,255,255,.85); }
+  .stamp.yes { left:20px; color:var(--pink); border-color:var(--pink); }
+  .stamp.no { right:20px; color:var(--muted); border-color:var(--muted); transform:rotate(12deg); }
+  .actions { display:flex; justify-content:center; gap:22px; margin-top:22px; }
+  .round { width:68px; height:68px; border-radius:50%; border:3px solid var(--navy); box-shadow:4px 4px 0 var(--navy); font-size:28px; display:flex; align-items:center; justify-content:center; background:#fff; }
+  .round.yes { background:var(--pink); color:#fff; }
+  .round:active { transform:translate(3px,3px); box-shadow:1px 1px 0 var(--navy); }
+  .stat { font-size:13px; color:var(--muted); }
+  .stat b { color:var(--ink); font-size:15px; }
+  .counter { display:inline-flex; align-items:center; gap:8px; font-weight:700; font-size:14px; padding:6px 12px; border-radius:999px; background:#ffe3f0; color:var(--navy); border:2px solid var(--navy); }
+  /* chat */
+  .chat { display:flex; flex-direction:column; height:calc(100vh - 220px); min-height:420px; }
+  .bubbles { flex:1; overflow:auto; padding:16px; display:flex; flex-direction:column; gap:8px; background:var(--soft); border-radius:16px; border:2px solid var(--line); }
+  .bubble { max-width:75%; padding:10px 14px; border-radius:18px; font-size:15px; line-height:1.4; white-space:pre-wrap; word-wrap:break-word; }
+  .bubble.me { align-self:flex-end; background:var(--navy); color:#fff; border-bottom-right-radius:4px; }
+  .bubble.them { align-self:flex-start; background:#fff; border:1px solid var(--line); border-bottom-left-radius:4px; }
+  .composer { display:flex; gap:10px; margin-top:12px; }
+  .composer input { flex:1; }
+  /* landing */
+  .hero { display:grid; grid-template-columns:1.1fr .9fr; gap:40px; align-items:center; padding:30px 0 50px; }
+  @media (max-width:820px) { .hero { grid-template-columns:1fr; } }
+  .lede { font-size:20px; color:var(--muted); line-height:1.45; margin-top:18px; max-width:34ch; }
+  .demo-stack { position:relative; height:380px; }
+  .demo-stack .card { position:absolute; width:250px; padding:16px; }
+  .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-top:24px; }
+  @media (max-width:820px) { .steps { grid-template-columns:1fr; } }
+  .num { width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-family:"Archivo Black"; font-size:20px; border:2px solid var(--navy); margin-bottom:14px; }
+  .modal-bg { position:fixed; inset:0; background:rgba(20,17,46,.55); display:flex; align-items:center; justify-content:center; padding:20px; z-index:50; }
+  .modal { max-width:420px; width:100%; }
+  footer.bottom { border-top:1px solid var(--line); padding:20px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:13px; color:var(--muted); }
+  footer.bottom a { color:var(--muted); text-decoration:none; }
+  .seg { display:inline-flex; border:2px solid var(--navy); border-radius:999px; overflow:hidden; }
+  .seg a { padding:8px 16px; font-size:14px; font-weight:700; text-decoration:none; color:var(--navy); }
+  .seg a.on { background:var(--navy); color:#fff; }
+  .rolepick { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .rolepick button { text-align:left; padding:18px; background:#fff; }
+  .rolepick button.on { background:var(--yellow); }
+  .empty { text-align:center; padding:60px 20px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/" aria-label="QuestCrush home"><img src="logo.svg" alt="QuestCrush" style="height:34px;width:auto;display:block"></a>
+  <nav class="tabs" id="nav"></nav>
+</header>
+<main id="view"><p class="muted">Loading…</p></main>
+<footer class="bottom">
+  <span>&copy; <span id="yr">2026</span> QuestCrush</span>
+  <span><a href="#/how">How it works</a> · <a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a> · <a href="mailto:hello@questcrush.com">hello@questcrush.com</a></span>
+</footer>
+<div id="modal"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  sendEmailVerification, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc, query, where, orderBy, limit,
+  onSnapshot, serverTimestamp, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyCAzmcq00628y-rskK9eK5wugirtkEAdxk",
+  authDomain: "questcrush-de8ca.firebaseapp.com",
+  projectId: "questcrush-de8ca",
+  storageBucket: "questcrush-de8ca.firebasestorage.app",
+  messagingSenderId: "354066699892",
+  appId: "1:354066699892:web:ad92b8fb7a909757826321"
+});
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const FREE_LIKES = 10;
+const NICHES = ["Beauty","Skincare","Fashion","Food","Fitness","Gaming","Tech","Travel","Parenting","Pets","Home","Finance","Comedy","Music","Education","Lifestyle","Sports","Automotive"];
+const PLATFORMS = [["tiktok","TikTok"],["instagram","Instagram"],["youtube","YouTube"],["x","X"],["facebook","Facebook"],["linkedin","LinkedIn"]];
+const COLORS = ["#FFE600","#00C2B8","#FF2E88","#B9A7FF","#FFB86B","#8BE38B"];
+
+const $view = document.getElementById("view");
+const $nav = document.getElementById("nav");
+const $modal = document.getElementById("modal");
+document.getElementById("yr").textContent = new Date().getFullYear();
+
+let me = null;       // Firebase user
+let profile = null;  // my users/{uid} doc data
+let unsub = [];      // live listeners to clean up on route change
+
+// ---------- helpers ----------
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const nice = e => (e?.code || e?.message || String(e)).replace("auth/", "").replace(/-/g, " ");
+const fmtNum = n => { n = Number(n) || 0; return n >= 1e6 ? (n/1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e3 ? (n/1e3).toFixed(n >= 1e4 ? 0 : 1) + "K" : String(n); };
+const reach = p => (p.platforms || []).reduce((s, x) => s + (Number(x.followers) || 0), 0);
+const colorFor = id => COLORS[[...String(id)].reduce((s, c) => s + c.charCodeAt(0), 0) % COLORS.length];
+const initials = n => String(n || "?").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+const today = () => Math.floor((Date.now() + 8 * 3600e3) / 864e5);
+const other = r => r === "creator" ? "brand" : "creator";
+const safeUrl = u => /^https:\/\//i.test(u || "") ? u : "";
+function setMsg(id, t, err) { const el = document.getElementById(id); if (el) { el.textContent = t; el.className = "msg" + (err ? " err" : ""); } }
+function avatar(p, id, cls = "") {
+  const url = safeUrl(p.photo);
+  return `<div class="avatar ${cls}" style="background:${colorFor(id)}">${url ? `<img src="${esc(url)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : esc(initials(p.name))}</div>`;
+}
+function stopLive() { unsub.forEach(f => f()); unsub = []; }
+function modal(html) { $modal.innerHTML = `<div class="modal-bg"><div class="modal card pad">${html}</div></div>`; $modal.querySelector(".modal-bg").onclick = e => { if (e.target.classList.contains("modal-bg")) closeModal(); }; }
+function closeModal() { $modal.innerHTML = ""; }
+
+function renderNav() {
+  const r = location.hash.split("/")[1] || "";
+  if (!me) {
+    $nav.innerHTML = `<a href="#/login" class="${r === "login" ? "on" : ""}">Log in</a><a class="btn small" href="#/signup">Join</a>`;
+    return;
+  }
+  if (!profile) { $nav.innerHTML = `<button id="so">Log out</button>`; document.getElementById("so").onclick = () => signOut(auth); return; }
+  const tabs = [["discover","Discover"],["browse","Browse"],["matches","Matches"],["me","Profile"]];
+  $nav.innerHTML = tabs.map(([k, l]) => `<a href="#/${k}" class="${r === k || (k === "matches" && r === "chat") ? "on" : ""}">${l}</a>`).join("") + `<button id="so">Log out</button>`;
+  document.getElementById("so").onclick = () => signOut(auth);
+}
+
+// ---------- public pages ----------
+function landing() {
+  const demo = [
+    { n:"Glow Theory", r:"brand", c:"#00C2B8", t:"Skincare", x:"-6deg", l:"40px", top:"30px" },
+    { n:"Mika Santos", r:"creator", c:"#FFE600", t:"Beauty · 182K", x:"5deg", l:"150px", top:"90px" }
+  ];
+  $view.innerHTML = `
+    <section class="hero">
+      <div>
+        <span class="chip pink">Brand deals, minus the cold pitches</span>
+        <h1 style="margin-top:14px">Brands and creators who <span style="color:var(--pink)">pick each other.</span></h1>
+        <p class="lede">Swipe on the brands you actually love, or the creators who fit your brand. When it's mutual, you match and talk work and fees.</p>
+        <div class="row" style="margin-top:28px">
+          <a class="btn" href="#/signup/creator">I'm a creator</a>
+          <a class="btn teal" href="#/signup/brand">I'm a brand</a>
+        </div>
+        <p class="small muted" style="margin-top:16px">Free to join. 10 free crushes a day.</p>
+      </div>
+      <div class="demo-stack" aria-hidden="true">
+        ${demo.map(d => `<div class="card" style="left:${d.l};top:${d.top};transform:rotate(${d.x})">
+          <div class="avatar" style="background:${d.c};height:170px;aspect-ratio:auto;font-size:56px">${initials(d.n)}</div>
+          <div style="margin-top:12px"><span class="badge ${d.r === "brand" ? "brand" : ""}">${d.r}</span></div>
+          <h3 style="margin-top:8px">${d.n}</h3><p class="small muted">${d.t}</p></div>`).join("")}
+        <div style="position:absolute;left:250px;top:10px;transform:rotate(10deg)"><span class="display" style="font-size:22px;color:var(--pink);background:#fff;border:3px solid var(--pink);padding:4px 10px;border-radius:10px">IT'S A MATCH</span></div>
+      </div>
+    </section>
+    <section style="margin-top:20px">
+      <h2 class="display" style="font-size:30px">How it works</h2>
+      <div class="steps">
+        <div class="card pad"><div class="num" style="background:var(--yellow)">1</div><h3>Make your profile</h3><p class="muted" style="margin-top:6px">Creators show their platforms, niches and past brand partners. Brands show what they make and who they've worked with.</p></div>
+        <div class="card pad"><div class="num" style="background:var(--teal)">2</div><h3>Crush or pass</h3><p class="muted" style="margin-top:6px">Swipe through the other side, or browse with filters. You get 10 free crushes a day, so make them count.</p></div>
+        <div class="card pad"><div class="num" style="background:var(--pink);color:#fff">3</div><h3>Match and talk</h3><p class="muted" style="margin-top:6px">Only mutual crushes can message. Agree on the work and the fee, then mark the partnership so it shows on both profiles.</p></div>
+      </div>
+    </section>
+    <section class="card pad" style="margin-top:40px;background:var(--yellow)">
+      <span class="badge">Coming soon</span>
+      <h2 class="display" style="font-size:28px;margin-top:10px">Quests</h2>
+      <p style="margin-top:8px;max-width:60ch">Brands post a funded mission across the platforms they choose. Creators post, a public leaderboard tracks engagement, and the prize pool is split by results after the end date.</p>
+    </section>`;
+}
+
+function howPage() {
+  $view.innerHTML = `<div style="max-width:700px" class="stack">
+    <h1 style="font-size:44px">How QuestCrush works</h1>
+    <p class="lede" style="max-width:none">Deals work better when both sides chose each other. QuestCrush only lets people talk when the interest is mutual.</p>
+    <div class="card pad stack"><h3>For creators</h3><p class="muted">List your platforms, follower counts, niches, rates and the brands you've worked with. Crush on brands you'd genuinely post about.</p></div>
+    <div class="card pad stack"><h3>For brands</h3><p class="muted">Tell creators what you make, your budget per collab and the niches you're after. Crush on creators who fit.</p></div>
+    <div class="card pad stack"><h3>Daily crushes</h3><p class="muted">Everyone gets ${FREE_LIKES} free crushes a day, reset at midnight Manila time. Passing is unlimited. More crushes are coming with QuestCrush Plus.</p></div>
+    <div class="card pad stack"><h3>Partners on your profile</h3><p class="muted">Add past partners yourself. When you complete a deal with a match, both of you confirm it, and it appears on both profiles as a verified QuestCrush partnership.</p></div>
+    <div class="card pad stack"><h3>Disclosure</h3><p class="muted">Paid posts still need to be labelled as ads on every platform. A genuine match doesn't change that.</p></div>
+  </div>`;
+}
+
+function legalPage(kind) {
+  const terms = `<h1 style="font-size:40px">Terms</h1>
+    <p>QuestCrush is in early access. By joining you agree to use real information about yourself or the brand you represent, to only crush on and message people in good faith, and to follow each social platform's rules, including labelling paid content as an ad.</p>
+    <p>QuestCrush introduces brands and creators. Any deal you agree is between you and the other party. QuestCrush does not handle payments for deals today.</p>
+    <p>We may remove profiles that are fake, abusive or spam. Questions: <a href="mailto:hello@questcrush.com">hello@questcrush.com</a>.</p>`;
+  const privacy = `<h1 style="font-size:40px">Privacy</h1>
+    <p>We store your email address, the profile you fill in, your crushes, matches and messages. Profiles are visible to signed-in members. Messages are visible only to the two people in the match. Crushes are private unless they're mutual.</p>
+    <p>We don't sell your data. To delete your account and data, email <a href="mailto:hello@questcrush.com">hello@questcrush.com</a> from the address you signed up with.</p>`;
+  $view.innerHTML = `<div style="max-width:700px" class="stack">${kind === "terms" ? terms : privacy}</div>`;
+}
+
+// ---------- auth ----------
+function signupPage(role) {
+  role = role === "brand" ? "brand" : "creator";
+  $view.innerHTML = `<div class="auth stack">
+    <h1 style="font-size:40px">Join QuestCrush</h1>
+    <div class="rolepick">
+      <button class="card ${role === "creator" ? "on" : ""}" data-role="creator"><h3>I'm a creator</h3><p class="small muted">Find brands you'd actually post about.</p></button>
+      <button class="card ${role === "brand" ? "on" : ""}" data-role="brand"><h3>I'm a brand</h3><p class="small muted">Find creators who already like you.</p></button>
+    </div>
+    <form id="f" class="stack">
+      <div><label for="em">Email</label><input id="em" type="email" autocomplete="email" required></div>
+      <div><label for="pw">Password</label><input id="pw" type="password" minlength="8" autocomplete="new-password" required></div>
+      <p class="small muted">By joining you agree to the <a href="#/terms">Terms</a> and <a href="#/privacy">Privacy</a> notes.</p>
+      <button class="btn" type="submit">Create account</button>
+      <div id="m" class="msg"></div>
+    </form>
+    <p class="small">Already have an account? <a class="link" href="#/login">Log in</a></p>
+  </div>`;
+  $view.querySelectorAll("[data-role]").forEach(b => b.onclick = () => { location.hash = "#/signup/" + b.dataset.role; });
+  document.getElementById("f").onsubmit = async e => {
+    e.preventDefault(); setMsg("m", "Creating your account…");
+    try {
+      sessionStorage.setItem("qc-role", role);
+      const cred = await createUserWithEmailAndPassword(auth, document.getElementById("em").value.trim(), document.getElementById("pw").value);
+      await sendEmailVerification(cred.user, { url: location.origin + "/" });
+      location.hash = "#/onboarding";
+    } catch (err) {
+      const c = err?.code || "";
+      setMsg("m", c.includes("email-already-in-use") ? "That email already has an account. Log in instead." : c.includes("weak-password") ? "Use at least 8 characters." : nice(err), true);
+    }
+  };
+}
+
+function loginPage(mode) {
+  const reset = mode === "reset";
+  $view.innerHTML = `<div class="auth stack">
+    <h1 style="font-size:40px">${reset ? "Reset password" : "Welcome back"}</h1>
+    <form id="f" class="stack">
+      <div><label for="em">Email</label><input id="em" type="email" autocomplete="email" required></div>
+      ${reset ? "" : `<div><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required></div>`}
+      <button class="btn" type="submit">${reset ? "Send reset link" : "Log in"}</button>
+      <div id="m" class="msg"></div>
+    </form>
+    <p class="small">${reset ? `<a class="link" href="#/login">Back to log in</a>` : `<a class="link" href="#/reset">Forgot password?</a> · New here? <a class="link" href="#/signup">Join</a>`}</p>
+  </div>`;
+  document.getElementById("f").onsubmit = async e => {
+    e.preventDefault();
+    const em = document.getElementById("em").value.trim();
+    try {
+      if (reset) { await sendPasswordResetEmail(auth, em, { url: location.origin + "/#/login" }); setMsg("m", "If that email has an account, a reset link is on its way."); }
+      else { setMsg("m", "Logging in…"); await signInWithEmailAndPassword(auth, em, document.getElementById("pw").value); location.hash = "#/discover"; }
+    } catch (err) {
+      const c = err?.code || "";
+      setMsg("m", c.includes("invalid-credential") || c.includes("wrong-password") || c.includes("user-not-found") ? "That email and password don't match." : nice(err), true);
+    }
+  };
+}
+
+function verifyBanner() {
+  if (!me || me.emailVerified) return "";
+  return `<div class="card pad" style="background:var(--yellow);margin-bottom:22px">
+    <div class="row" style="justify-content:space-between">
+      <div><h3>Verify your email to start crushing</h3><p class="small">We sent a link to ${esc(me.email)}. You can set up your profile meanwhile.</p></div>
+      <div class="row"><button class="btn small white" id="vr">I've verified</button><button class="link small" id="vs">Resend</button></div>
+    </div><div class="msg" id="vm"></div></div>`;
+}
+function wireVerify() {
+  const r = document.getElementById("vr"); if (!r) return;
+  r.onclick = async () => { await me.reload(); await me.getIdToken(true); if (auth.currentUser.emailVerified) route(); else setMsg("vm", "Not verified yet. Check your inbox and spam folder.", true); };
+  document.getElementById("vs").onclick = async () => { try { await sendEmailVerification(me, { url: location.origin + "/" }); setMsg("vm", "Sent."); } catch (e) { setMsg("vm", nice(e), true); } };
+}
+
+// ---------- profile editor ----------
+function profileForm(p, role, isNew) {
+  const plat = Object.fromEntries((p.platforms || []).map(x => [x.p, x]));
+  const brand = role === "brand";
+  return `
+    ${verifyBanner()}
+    <h1 style="font-size:40px">${isNew ? (brand ? "Set up your brand" : "Set up your profile") : "Edit profile"}</h1>
+    <form id="pf" class="stack" style="max-width:720px;margin-top:22px">
+      <div class="two">
+        <div><label>${brand ? "Brand name" : "Name"}</label><input id="p_name" value="${esc(p.name)}" required maxlength="60"></div>
+        <div><label>${brand ? "Website" : "Main handle"}</label><input id="p_handle" value="${esc(p.handle)}" maxlength="80" placeholder="${brand ? "https://yourbrand.com" : "@yourhandle"}"></div>
+      </div>
+      <div class="two">
+        <div><label>${brand ? "Category" : "Country"}</label><input id="p_cat" value="${esc(brand ? p.category : p.country)}" maxlength="40" placeholder="${brand ? "e.g. Skincare" : "e.g. Philippines"}"></div>
+        <div><label>Photo or logo link (optional)</label><input id="p_photo" value="${esc(p.photo)}" placeholder="https://…" maxlength="300"></div>
+      </div>
+      ${brand ? `<div><label>Country</label><input id="p_country" value="${esc(p.country)}" maxlength="40" placeholder="e.g. Philippines"></div>` : ""}
+      <div><label>${brand ? "About the brand and what you're looking for" : "About you and the content you make"}</label><textarea id="p_bio" maxlength="600">${esc(p.bio)}</textarea></div>
+      <div><label>${brand ? "Niches you want creators in" : "Your niches"}</label>
+        <div>${NICHES.map(n => `<label class="chip" style="cursor:pointer;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="niche" value="${n}" style="width:auto"${(p.niches || []).includes(n) ? " checked" : ""}> ${n}</label>`).join("")}</div>
+      </div>
+      <div><label>${brand ? "Platforms you want content on, and your own follower counts" : "Your platforms and follower counts"}</label>
+        <div class="two">${PLATFORMS.map(([k, l]) => `
+          <div class="row" style="gap:8px;flex-wrap:nowrap">
+            <label class="chip" style="margin:0;min-width:110px;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="plat" value="${k}" style="width:auto"${plat[k] ? " checked" : ""}> ${l}</label>
+            <input id="f_${k}" type="number" min="0" placeholder="Followers" value="${plat[k]?.followers ?? ""}">
+          </div>`).join("")}</div>
+      </div>
+      <div class="two">
+        <div><label>${brand ? "Budget per collab, from (USD)" : "Rate per post, from (USD)"}</label><input id="p_min" type="number" min="0" value="${p.priceMin ?? ""}"></div>
+        <div><label>${brand ? "Budget per collab, up to (USD)" : "Rate per post, up to (USD)"}</label><input id="p_max" type="number" min="0" value="${p.priceMax ?? ""}"></div>
+      </div>
+      <div><label>${brand ? "Creators you've partnered with (comma separated)" : "Brands you've partnered with (comma separated)"}</label><input id="p_partners" value="${esc((p.pastPartners || []).join(", "))}" maxlength="400"></div>
+      <button class="btn" type="submit">${isNew ? "Start discovering" : "Save profile"}</button>
+      <div class="msg" id="pm"></div>
+    </form>`;
+}
+function readProfileForm(role) {
+  const v = id => (document.getElementById(id)?.value || "").trim();
+  const niches = [...document.querySelectorAll('input[name="niche"]:checked')].map(i => i.value);
+  const platforms = [...document.querySelectorAll('input[name="plat"]:checked')].map(i => ({ p: i.value, followers: Number(document.getElementById("f_" + i.value).value) || 0 }));
+  const brand = role === "brand";
+  return {
+    role, name: v("p_name"), handle: v("p_handle"), photo: v("p_photo"), bio: v("p_bio"),
+    category: brand ? v("p_cat") : "", country: brand ? v("p_country") : v("p_cat"),
+    niches, platforms,
+    priceMin: Number(v("p_min")) || 0, priceMax: Number(v("p_max")) || 0,
+    pastPartners: v("p_partners").split(",").map(s => s.trim()).filter(Boolean).slice(0, 20),
+    updatedAt: serverTimestamp()
+  };
+}
+function onboarding() {
+  if (profile) { location.hash = "#/discover"; return; }
+  const role = sessionStorage.getItem("qc-role");
+  if (!role) {
+    $view.innerHTML = `<div class="auth stack"><h1 style="font-size:40px">Are you a creator or a brand?</h1>
+      <div class="rolepick"><button class="card" data-role="creator"><h3>Creator</h3></button><button class="card" data-role="brand"><h3>Brand</h3></button></div></div>`;
+    $view.querySelectorAll("[data-role]").forEach(b => b.onclick = () => { sessionStorage.setItem("qc-role", b.dataset.role); onboarding(); });
+    return;
+  }
+  $view.innerHTML = profileForm({}, role, true); wireVerify();
+  document.getElementById("pf").onsubmit = async e => {
+    e.preventDefault(); setMsg("pm", "Saving…");
+    try {
+      const data = { ...readProfileForm(role), createdAt: serverTimestamp() };
+      await setDoc(doc(db, "users", me.uid), data);
+      profile = data; renderNav(); location.hash = "#/discover";
+    } catch (err) { setMsg("pm", nice(err), true); }
+  };
+}
+async function editProfile() {
+  $view.innerHTML = profileForm(profile, profile.role, false) + `<p class="small" style="margin-top:20px"><a class="link" href="#/u/${me.uid}">See your public profile</a></p>`; wireVerify();
+  document.getElementById("pf").onsubmit = async e => {
+    e.preventDefault(); setMsg("pm", "Saving…");
+    try { const data = readProfileForm(profile.role); await updateDoc(doc(db, "users", me.uid), data); profile = { ...profile, ...data }; setMsg("pm", "Saved."); }
+    catch (err) { setMsg("pm", nice(err), true); }
+  };
+}
+
+// ---------- discovery ----------
+async function loadCandidates() {
+  const [snap, seen] = await Promise.all([
+    getDocs(query(collection(db, "users"), where("role", "==", other(profile.role)), limit(200))),
+    getDocs(collection(db, "users", me.uid, "seen"))
+  ]);
+  const seenIds = new Set(seen.docs.map(d => d.id));
+  return snap.docs.filter(d => d.id !== me.uid && !seenIds.has(d.id) && d.data().name).map(d => ({ id: d.id, ...d.data() }));
+}
+async function usageLeft() {
+  try { const u = await getDoc(doc(db, "usage", me.uid)); const used = u.exists() && u.data().day === today() ? u.data().count : 0; return Math.max(0, FREE_LIKES - used); }
+  catch { return FREE_LIKES; }
+}
+function cardInfo(p, id) {
+  const brand = p.role === "brand";
+  const price = p.priceMin || p.priceMax ? `$${fmtNum(p.priceMin)}${p.priceMax ? "–$" + fmtNum(p.priceMax) : "+"}` : "";
+  return `
+    <div class="row" style="justify-content:space-between"><span class="badge ${brand ? "brand" : ""}">${brand ? "Brand" : "Creator"}</span><span class="small muted">${esc(p.country || "")}</span></div>
+    <h2 style="margin-top:8px">${esc(p.name)}</h2>
+    ${p.handle ? `<p class="small muted">${esc(p.handle)}</p>` : ""}
+    ${brand && p.category ? `<p class="small" style="margin-top:4px">${esc(p.category)}</p>` : ""}
+    <div class="row" style="margin-top:10px;gap:18px">
+      ${reach(p) ? `<span class="stat"><b>${fmtNum(reach(p))}</b> ${brand ? "followers" : "reach"}</span>` : ""}
+      ${price ? `<span class="stat"><b>${price}</b> ${brand ? "per collab" : "per post"}</span>` : ""}
+    </div>
+    <p style="margin-top:10px;font-size:15px;line-height:1.45">${esc(p.bio || "")}</p>
+    <div style="margin-top:10px">${(p.niches || []).map(n => `<span class="chip">${esc(n)}</span>`).join("")}${(p.platforms || []).map(x => `<span class="chip teal">${esc((PLATFORMS.find(q => q[0] === x.p) || [0, x.p])[1])}${x.followers ? " " + fmtNum(x.followers) : ""}</span>`).join("")}</div>
+    ${(p.pastPartners || []).length ? `<p class="small muted" style="margin-top:8px">Past partners: ${p.pastPartners.map(esc).join(", ")}</p>` : ""}`;
+}
+
+async function discover() {
+  $view.innerHTML = `${verifyBanner()}<div class="row" style="justify-content:space-between;margin-bottom:18px">
+      <div class="seg"><a href="#/discover" class="on">Swipe</a><a href="#/browse">Browse</a></div>
+      <span class="counter" id="left">…</span></div>
+    <div id="deckwrap"><p class="muted center">Finding ${profile.role === "creator" ? "brands" : "creators"}…</p></div>`;
+  wireVerify();
+  const [cands, left] = await Promise.all([loadCandidates(), usageLeft()]);
+  setLeft(left);
+  let i = 0;
+  const wrap = document.getElementById("deckwrap");
+  const draw = () => {
+    if (i >= cands.length) {
+      wrap.innerHTML = `<div class="empty card pad"><h2 class="display" style="font-size:28px">You've seen everyone for now</h2>
+        <p class="muted" style="margin-top:8px">New ${profile.role === "creator" ? "brands" : "creators"} join all the time. Check back soon, or invite one you'd love to work with.</p>
+        <div class="row" style="justify-content:center;margin-top:18px"><button class="btn yellow" id="inv">Copy invite link</button></div></div>`;
+      document.getElementById("inv").onclick = () => { navigator.clipboard.writeText(location.origin + "/#/signup/" + other(profile.role)); document.getElementById("inv").textContent = "Copied"; };
+      return;
+    }
+    const c = cands[i];
+    wrap.innerHTML = `<div class="deck"><div class="swipe card" id="sc">${avatar(c, c.id)}<div class="info">${cardInfo(c, c.id)}<p style="margin-top:10px"><a class="link small" href="#/u/${c.id}">Full profile</a></p></div>
+      <div class="stamp yes">CRUSH</div><div class="stamp no">PASS</div></div></div>
+      <div class="actions"><button class="round" id="bn" aria-label="Pass">✕</button><button class="round yes" id="by" aria-label="Crush">♥</button></div>
+      <p class="small muted center" style="margin-top:12px">Drag the card, or use the ← and → keys.</p>`;
+    const sc = document.getElementById("sc");
+    let sx = 0, dx = 0, drag = false;
+    const yes = sc.querySelector(".stamp.yes"), no = sc.querySelector(".stamp.no");
+    sc.onpointerdown = e => { if (e.target.closest("a")) return; drag = true; sx = e.clientX; sc.setPointerCapture(e.pointerId); sc.style.transition = "none"; };
+    sc.onpointermove = e => { if (!drag) return; dx = e.clientX - sx; sc.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`; yes.style.opacity = Math.max(0, dx / 120); no.style.opacity = Math.max(0, -dx / 120); };
+    sc.onpointerup = () => { if (!drag) return; drag = false; sc.style.transition = "transform .25s"; if (dx > 110) decide(true); else if (dx < -110) decide(false); else { sc.style.transform = ""; yes.style.opacity = no.style.opacity = 0; } dx = 0; };
+    document.getElementById("bn").onclick = () => decide(false);
+    document.getElementById("by").onclick = () => decide(true);
+  };
+  let busy = false;
+  const decide = async like => {
+    if (busy) return; busy = true;
+    const c = cands[i];
+    const sc = document.getElementById("sc");
+    try {
+      if (like) { const ok = await crush(c); if (!ok) { if (sc) { sc.style.transform = ""; } busy = false; return; } }
+      else await setDoc(doc(db, "users", me.uid, "seen", c.id), { v: "pass", at: serverTimestamp() });
+      if (sc) sc.style.transform = `translateX(${like ? 600 : -600}px) rotate(${like ? 30 : -30}deg)`;
+      setTimeout(() => { i++; busy = false; draw(); }, 220);
+    } catch (e) { busy = false; alertBox(nice(e)); }
+  };
+  const key = e => { if (!document.getElementById("sc")) return; if (e.key === "ArrowRight") decide(true); if (e.key === "ArrowLeft") decide(false); };
+  window.addEventListener("keydown", key); unsub.push(() => window.removeEventListener("keydown", key));
+  draw();
+}
+function setLeft(n) { const el = document.getElementById("left"); if (el) el.textContent = `♥ ${n} crush${n === 1 ? "" : "es"} left today`; }
+function alertBox(text) { modal(`<p>${esc(text)}</p><div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn small" id="ok">OK</button></div>`); document.getElementById("ok").onclick = closeModal; }
+
+// Returns true if the crush went through
+async function crush(c) {
+  if (!auth.currentUser.emailVerified) { alertBox("Verify your email first. Check your inbox for the link, then press \"I've verified\"."); return false; }
+  const uRef = doc(db, "usage", me.uid);
+  const u = await getDoc(uRef);
+  const used = u.exists() && u.data().day === today() ? u.data().count : 0;
+  if (used >= FREE_LIKES) { paywall(); return false; }
+  const b = writeBatch(db);
+  b.set(uRef, { day: today(), count: used + 1 });
+  b.set(doc(db, "likes", me.uid + "_" + c.id), { from: me.uid, to: c.id, at: serverTimestamp() });
+  b.set(doc(db, "users", me.uid, "seen", c.id), { v: "crush", at: serverTimestamp() });
+  await b.commit();
+  setLeft(FREE_LIKES - used - 1);
+  let mutual = false;
+  try { mutual = (await getDoc(doc(db, "likes", c.id + "_" + me.uid))).exists(); } catch { mutual = false; }
+  if (mutual) {
+    const users = [me.uid, c.id].sort();
+    const id = users.join("_");
+    try {
+      await setDoc(doc(db, "matches", id), {
+        users, names: { [me.uid]: profile.name, [c.id]: c.name }, roles: { [me.uid]: profile.role, [c.id]: c.role },
+        photos: { [me.uid]: profile.photo || "", [c.id]: c.photo || "" }, partnered: {}, createdAt: serverTimestamp(), lastAt: serverTimestamp(), lastText: ""
+      });
+    } catch { /* the other side may have created it already */ }
+    modal(`<div class="center"><div class="display" style="font-size:40px;color:var(--pink)">IT'S A MATCH</div>
+      <p style="margin-top:10px">You and <b>${esc(c.name)}</b> picked each other.</p>
+      <div class="row" style="justify-content:center;margin-top:20px"><a class="btn" href="#/chat/${id}" id="go">Say hi</a><button class="btn white" id="later">Keep swiping</button></div></div>`);
+    document.getElementById("go").onclick = closeModal;
+    document.getElementById("later").onclick = closeModal;
+  }
+  return true;
+}
+function paywall() {
+  modal(`<span class="badge">QuestCrush Plus</span><h2 class="display" style="font-size:28px;margin-top:10px">You've used today's ${FREE_LIKES} crushes</h2>
+    <p class="muted" style="margin-top:8px">Free crushes reset at midnight Manila time. QuestCrush Plus, with more crushes a day, is coming soon.</p>
+    <div class="row" style="margin-top:18px"><button class="btn yellow" id="wl">Tell me when Plus launches</button><button class="link" id="cl">Close</button></div><div class="msg" id="wm"></div>`);
+  document.getElementById("cl").onclick = closeModal;
+  document.getElementById("wl").onclick = async () => { try { await setDoc(doc(db, "waitlist", me.uid), { email: me.email, role: profile.role, at: serverTimestamp() }); } catch {} setMsg("wm", "You're on the list."); };
+}
+
+async function browse() {
+  $view.innerHTML = `${verifyBanner()}<div class="row" style="justify-content:space-between;margin-bottom:18px">
+      <div class="seg"><a href="#/discover">Swipe</a><a href="#/browse" class="on">Browse</a></div><span class="counter" id="left">…</span></div>
+    <div class="card pad" style="margin-bottom:20px"><div class="row" style="gap:14px">
+      <div style="flex:1;min-width:150px"><label>Niche</label><select id="fn"><option value="">Any</option>${NICHES.map(n => `<option>${n}</option>`).join("")}</select></div>
+      <div style="flex:1;min-width:150px"><label>Platform</label><select id="fp"><option value="">Any</option>${PLATFORMS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></div>
+      <div style="flex:1;min-width:150px"><label>Min. followers</label><input id="ff" type="number" min="0" placeholder="0"></div>
+      <div style="flex:1;min-width:150px"><label>Country</label><input id="fc" placeholder="Any"></div>
+    </div></div>
+    <div class="grid" id="g"><p class="muted">Loading…</p></div>`;
+  wireVerify();
+  const [cands, left] = await Promise.all([loadCandidates(), usageLeft()]);
+  setLeft(left);
+  const g = document.getElementById("g");
+  const render = () => {
+    const n = document.getElementById("fn").value, p = document.getElementById("fp").value;
+    const f = Number(document.getElementById("ff").value) || 0, c = document.getElementById("fc").value.trim().toLowerCase();
+    const list = cands.filter(x => (!n || (x.niches || []).includes(n)) && (!p || (x.platforms || []).some(q => q.p === p)) && reach(x) >= f && (!c || (x.country || "").toLowerCase().includes(c)));
+    g.innerHTML = list.map(x => `<div class="card" style="overflow:hidden">${avatar(x, x.id).replace('class="avatar ', 'style="border:0;border-bottom:2px solid var(--navy);border-radius:0;aspect-ratio:4/3" class="avatar ')}
+      <div class="pad" style="padding:16px">${cardInfo(x, x.id).replace(/<p style="margin-top:10px;font-size:15px[^>]*>[\s\S]*?<\/p>/, "")}
+      <div class="row" style="margin-top:12px;justify-content:space-between"><a class="link small" href="#/u/${x.id}">View</a>
+      <div class="row" style="gap:8px"><button class="btn small white" data-pass="${x.id}">Pass</button><button class="btn small" data-crush="${x.id}">♥ Crush</button></div></div></div></div>`).join("")
+      || `<div class="empty"><p class="muted">No ${profile.role === "creator" ? "brands" : "creators"} match those filters yet.</p></div>`;
+    g.querySelectorAll("[data-crush]").forEach(b => b.onclick = async () => {
+      const x = cands.find(q => q.id === b.dataset.crush); b.disabled = true;
+      try { if (await crush(x)) { cands.splice(cands.indexOf(x), 1); render(); } else b.disabled = false; } catch (e) { b.disabled = false; alertBox(nice(e)); }
+    });
+    g.querySelectorAll("[data-pass]").forEach(b => b.onclick = async () => {
+      const x = cands.find(q => q.id === b.dataset.pass);
+      try { await setDoc(doc(db, "users", me.uid, "seen", x.id), { v: "pass", at: serverTimestamp() }); cands.splice(cands.indexOf(x), 1); render(); } catch (e) { alertBox(nice(e)); }
+    });
+  };
+  ["fn", "fp", "ff", "fc"].forEach(id => document.getElementById(id).oninput = render);
+  render();
+}
+
+// ---------- public profile ----------
+async function profilePage(uid) {
+  $view.innerHTML = `<p class="muted">Loading…</p>`;
+  const s = await getDoc(doc(db, "users", uid));
+  if (!s.exists()) { $view.innerHTML = `<p class="muted">Profile not found.</p>`; return; }
+  const p = s.data();
+  let partners = [];
+  try {
+    const ps = await getDocs(query(collection(db, "partnerships"), where("users", "array-contains", uid)));
+    partners = ps.docs.map(d => { const x = d.data(); const oid = x.users.find(u => u !== uid); return { id: oid, name: x.names?.[oid] || "Member" }; });
+  } catch {}
+  const isMe = me && uid === me.uid;
+  const brand = p.role === "brand";
+  $view.innerHTML = `<div style="display:grid;grid-template-columns:minmax(200px,300px) 1fr;gap:28px" class="pp">
+      <div>${avatar(p, uid)}${isMe ? `<p style="margin-top:14px"><a class="btn small white" href="#/me">Edit profile</a></p>` : ""}</div>
+      <div>${cardInfo(p, uid)}
+        ${brand && p.handle && safeUrl(p.handle) ? `<p style="margin-top:10px"><a class="link" href="${esc(p.handle)}" target="_blank" rel="noopener nofollow">${esc(p.handle)}</a></p>` : ""}
+        <div class="card pad" style="margin-top:22px">
+          <h3>${brand ? "Creator partners" : "Brand partners"}</h3>
+          <div style="margin-top:12px">
+            <p class="small muted" style="margin-bottom:6px">Partnered on QuestCrush</p>
+            ${partners.length ? partners.map(x => `<a class="chip pink" href="#/u/${x.id}" style="text-decoration:none">✓ ${esc(x.name)}</a>`).join("") : `<p class="small muted">None yet.</p>`}
+            <p class="small muted" style="margin:12px 0 6px">Past partners (self-reported)</p>
+            ${(p.pastPartners || []).length ? p.pastPartners.map(x => `<span class="chip">${esc(x)}</span>`).join("") : `<p class="small muted">None listed.</p>`}
+          </div>
+        </div>
+      </div></div>
+      <style>@media (max-width:700px){ .pp{ grid-template-columns:1fr !important; } }</style>`;
+}
+
+// ---------- matches & chat ----------
+async function matchesPage() {
+  $view.innerHTML = `<h1 style="font-size:40px">Matches</h1><div id="ml" class="stack" style="margin-top:20px;max-width:640px"><p class="muted">Loading…</p></div>`;
+  const off = onSnapshot(query(collection(db, "matches"), where("users", "array-contains", me.uid)), snap => {
+    const ml = document.getElementById("ml"); if (!ml) return;
+    const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.lastAt?.toMillis?.() || 0) - (a.lastAt?.toMillis?.() || 0));
+    ml.innerHTML = list.map(m => { const oid = m.users.find(u => u !== me.uid); return `
+      <a class="card pad row" style="text-decoration:none;flex-wrap:nowrap" href="#/chat/${m.id}">
+        ${avatar({ name: m.names?.[oid], photo: m.photos?.[oid] }, oid, "sm")}
+        <div style="min-width:0;flex:1"><div class="row" style="gap:8px"><h3>${esc(m.names?.[oid] || "Match")}</h3>${m.partnered?.[me.uid] && m.partnered?.[oid] ? `<span class="chip pink" style="margin:0">Partnered</span>` : ""}</div>
+        <p class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.lastText || "New match. Say hi.")}</p></div></a>`; }).join("")
+      || `<div class="empty card pad"><h2 class="display" style="font-size:26px">No matches yet</h2><p class="muted" style="margin-top:8px">When someone you crushed on crushes back, they'll show up here.</p><p style="margin-top:16px"><a class="btn" href="#/discover">Start swiping</a></p></div>`;
+  }, err => { const ml = document.getElementById("ml"); if (ml) ml.innerHTML = `<p class="msg err">${esc(nice(err))}</p>`; });
+  unsub.push(off);
+}
+
+async function chatPage(id) {
+  let m;
+  try { const s = await getDoc(doc(db, "matches", id)); if (!s.exists()) throw 0; m = s.data(); }
+  catch { $view.innerHTML = `<p class="muted">Chat not found. <a class="link" href="#/matches">Back to matches</a></p>`; return; }
+  const oid = m.users.find(u => u !== me.uid);
+  $view.innerHTML = `<div style="max-width:720px;margin:0 auto">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px;flex-wrap:nowrap">
+      <a class="row" href="#/u/${oid}" style="text-decoration:none;flex-wrap:nowrap">${avatar({ name: m.names?.[oid], photo: m.photos?.[oid] }, oid, "sm")}<div><h3>${esc(m.names?.[oid])}</h3><p class="small muted">View profile</p></div></a>
+      <button class="btn small yellow" id="pt">…</button>
+    </div>
+    <div class="chat"><div class="bubbles" id="bb"></div>
+      <form class="composer" id="cf"><input id="ct" maxlength="2000" placeholder="Talk work, deliverables and fees…" autocomplete="off"><button class="btn small" type="submit">Send</button></form>
+      <div class="msg" id="cm"></div></div></div>`;
+  const pt = document.getElementById("pt");
+  const off1 = onSnapshot(doc(db, "matches", id), s => {
+    m = s.data(); const mine = !!m.partnered?.[me.uid], theirs = !!m.partnered?.[oid];
+    pt.textContent = mine && theirs ? "✓ Partnered" : mine ? "Waiting for them to confirm" : theirs ? "Confirm we partnered" : "We partnered";
+    pt.disabled = mine;
+    pt.title = "Mark that you completed a deal. When both of you confirm, it shows on both profiles.";
+  });
+  pt.onclick = async () => {
+    const theirs = !!m.partnered?.[oid];
+    try {
+      const b = writeBatch(db);
+      b.update(doc(db, "matches", id), { partnered: { ...(m.partnered || {}), [me.uid]: true } });
+      if (theirs) b.set(doc(db, "partnerships", id), { users: m.users, names: m.names, at: serverTimestamp() });
+      await b.commit();
+    } catch (e) { setMsg("cm", nice(e), true); }
+  };
+  const bb = document.getElementById("bb");
+  const off2 = onSnapshot(query(collection(db, "matches", id, "messages"), orderBy("at", "asc"), limit(500)), snap => {
+    bb.innerHTML = snap.docs.map(d => { const x = d.data(); return `<div class="bubble ${x.from === me.uid ? "me" : "them"}">${esc(x.text)}</div>`; }).join("")
+      || `<p class="small muted center" style="margin:auto">You matched. Start with what you love about them, then talk deliverables and fees.</p>`;
+    bb.scrollTop = bb.scrollHeight;
+  }, err => setMsg("cm", nice(err), true));
+  unsub.push(off1, off2);
+  document.getElementById("cf").onsubmit = async e => {
+    e.preventDefault();
+    const inp = document.getElementById("ct"); const text = inp.value.trim(); if (!text) return;
+    if (!auth.currentUser.emailVerified) { setMsg("cm", "Verify your email to send messages.", true); return; }
+    inp.value = "";
+    try {
+      await addDoc(collection(db, "matches", id, "messages"), { from: me.uid, text, at: serverTimestamp() });
+      await updateDoc(doc(db, "matches", id), { lastAt: serverTimestamp(), lastText: text.slice(0, 120) });
+      setMsg("cm", "");
+    } catch (err) { inp.value = text; setMsg("cm", nice(err), true); }
+  };
+}
+
+// ---------- router ----------
+const PUBLIC = ["", "how", "terms", "privacy", "login", "signup", "reset"];
+async function route() {
+  stopLive(); closeModal();
+  const [, r = "", arg] = location.hash.split("/");
+  renderNav();
+  try {
+    if (r === "how") return howPage();
+    if (r === "terms" || r === "privacy") return legalPage(r);
+    if (!me) {
+      if (r === "signup") return signupPage(arg);
+      if (r === "login") return loginPage();
+      if (r === "reset") return loginPage("reset");
+      if (!PUBLIC.includes(r)) { location.hash = "#/login"; return; }
+      return landing();
+    }
+    if (!profile) return onboarding();
+    if (["", "login", "signup", "reset", "onboarding"].includes(r)) { location.hash = "#/discover"; return; }
+    if (r === "discover") return await discover();
+    if (r === "browse") return await browse();
+    if (r === "matches") return await matchesPage();
+    if (r === "chat" && arg) return await chatPage(arg);
+    if (r === "u" && arg) return await profilePage(arg);
+    if (r === "me") return await editProfile();
+    location.hash = "#/discover";
+  } catch (e) {
+    $view.innerHTML = `<p class="msg err">Something went wrong: ${esc(nice(e))}</p>`;
+  } finally { window.scrollTo(0, 0); }
+}
+window.addEventListener("hashchange", route);
+onAuthStateChanged(auth, async u => {
+  me = u; profile = null;
+  if (u) { try { const s = await getDoc(doc(db, "users", u.uid)); profile = s.exists() ? s.data() : null; } catch { profile = null; } }
+  route();
+});
+</script>
+</body>
+</html>
