@@ -128,7 +128,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendEmailVerification, sendPasswordResetEmail, signOut, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc, query, where, orderBy, limit,
-  onSnapshot, serverTimestamp, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  onSnapshot, serverTimestamp, writeBatch, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey: "AIzaSyCAzmcq00628y-rskK9eK5wugirtkEAdxk",
@@ -214,8 +214,8 @@ function renderNav() {
     return;
   }
   if (!profile) { $nav.innerHTML = `<button id="so">Log out</button>`; document.getElementById("so").onclick = () => signOut(auth); return; }
-  const tabs = [["discover","Discover"],["browse","Browse"],["matches","Matches"],["quests","Quests"],["rewards","Rewards"],["me","Profile"]];
-  $nav.innerHTML = tabs.map(([k, l]) => `<a href="#/${k}" class="${r === k || (k === "matches" && r === "chat") ? "on" : ""}">${l}</a>`).join("") + `<button id="so">Log out</button>`;
+  const tabs = [["discover","Discover"],["browse","Browse"],["matches","Matches"],["quests","Quests"],["guilds","Guilds"],["rewards","Rewards"],["me","Profile"]];
+  $nav.innerHTML = tabs.map(([k, l]) => `<a href="#/${k}" class="${r === k || (k === "matches" && r === "chat") || (k === "guilds" && r === "g") || (k === "quests" && (r === "q" || r === "qnew")) ? "on" : ""}">${l}</a>`).join("") + `<button id="so">Log out</button>`;
   document.getElementById("so").onclick = () => signOut(auth);
 }
 
@@ -282,6 +282,8 @@ function legalPage(kind) {
     <h3>Quests</h3>
     <p>Brands that post a quest must describe the product truthfully, give clear quest details, link to sample content and set out their own quest terms. Creators who join a quest accept that brand's quest terms. Creators must report results honestly, from the platform's own analytics, and keep proof.</p>
     <p><b>Order of priority.</b> These QuestCrush Terms apply to every quest. If a brand's quest terms conflict with these Terms, these Terms apply.</p>
+    <h3>Guilds</h3>
+    <p>Creators can belong to one guild at a time. When quest payouts are made through QuestCrush, ${GUILD_TAX}% of each guild member's quest earnings is paid to the guild's founder as the guild tax. Brands can offer quests to a specific guild; only its members can join those quests.</p>
     <h3>Messaging</h3>
     <p>Only members who matched, or a creator who joined a brand's quest and that brand, can message each other. Don't use messages for spam or to take payments outside an agreed deal in bad faith.</p>
     <p class="small muted">Version ${TERMS_VERSION}.</p>
@@ -691,9 +693,15 @@ async function profilePage(uid) {
   const isMe = me && uid === me.uid;
   const brand = p.role === "brand";
   if (!isMe) recordView(uid);
+  let canInvite = false;
+  if (!isMe && profile && profile.role === "creator" && profile.guildId && p.role === "creator" && !p.guildId) {
+    try { const mg = await getDoc(doc(db, "guilds", profile.guildId)); canInvite = mg.exists() && mg.data().ownerId === me.uid; } catch {}
+  }
   $view.innerHTML = `<div style="display:grid;grid-template-columns:minmax(200px,300px) 1fr;gap:28px" class="pp">
       <div>${avatar(p, uid)}${isMe ? `<p style="margin-top:14px"><a class="btn small white" href="#/me">Edit profile</a></p>` : ""}</div>
       <div>${cardInfo(p, uid)}
+        ${p.guildId ? `<p style="margin-top:8px"><a class="chip teal" href="#/g/${p.guildId}" style="text-decoration:none">Guild: ${esc(p.guildName || "View guild")}</a></p>` : ""}
+        ${canInvite ? `<p style="margin-top:8px"><button class="btn small yellow" id="ginv">Invite to my guild</button> <span class="small" id="ginvm"></span></p>` : ""}
         ${brand && p.handle && safeUrl(p.handle) ? `<p style="margin-top:10px"><a class="link" href="${esc(p.handle)}" target="_blank" rel="noopener nofollow">${esc(p.handle)}</a></p>` : ""}
         <div class="card pad" style="margin-top:22px">
           <h3>${brand ? "Creator partners" : "Brand partners"}</h3>
@@ -719,6 +727,8 @@ async function profilePage(uid) {
         </div>
       </div></div>
       <style>@media (max-width:700px){ .pp{ grid-template-columns:1fr !important; } }</style>`;
+  const gi = document.getElementById("ginv");
+  if (gi) gi.onclick = async () => { gi.disabled = true; document.getElementById("ginvm").textContent = (await inviteToGuild(uid, p.name)) ? "Invite sent." : "Couldn't send (maybe already invited)."; };
 }
 
 // ---------- matches & chat ----------
@@ -943,6 +953,14 @@ function aboutPage() {
     </div>
     <p class="small muted">Results are reported by creators for now, with a link to a screenshot from the platform's own analytics. Brands can check each one.</p>
 
+    <h2 class="display" style="font-size:32px;margin-top:20px">The creator economy is gig work</h2>
+    <p class="muted">Millions of people now earn from content the way others earn from rides or deliveries: project by project, platform by platform, with no employer and no guaranteed pay. Most creators are small. Each one has a loyal cohort, but alone they're hard for a brand to find, and their income swings from month to month.</p>
+    <p class="muted">Gig workers get stronger when they organise. QuestCrush gives creators a way to do that.</p>
+    <h2 class="display" style="font-size:32px;margin-top:20px">Guilds</h2>
+    <div class="two" style="margin-top:0">
+      <div class="card pad"><h3>Strength in numbers</h3><p class="muted" style="margin-top:6px">Any creator can start a guild and invite others. You belong to one guild at a time. Together, a guild of ten small creators can cover more cohorts than one big name, and brands can pitch a quest to the whole guild at once.</p></div>
+      <div class="card pad"><h3>The guild tax</h3><p class="muted" style="margin-top:6px">${GUILD_TAX}% of each member's quest earnings goes to the guild's founder, for finding the work, rallying the guild and keeping standards high. Founders can send announcements to every member and attach quests to them.</p></div>
+    </div>
     <div class="row" style="margin-top:20px;gap:10px"><h2 class="display" style="font-size:32px">AI on QuestCrush</h2><span class="badge">Coming soon</span></div>
     <div class="two" style="margin-top:0">
       <div class="card pad"><h3>AI reporting for brands</h3><p class="muted" style="margin-top:6px">A plain-language read of every ripple report: which creators and cohorts drove the views and engagement, where people dropped off between impression and view, and what to change in your next quest.</p></div>
@@ -981,9 +999,9 @@ async function questList() {
     const s = brand ? await getDocs(query(collection(db, "quests"), where("brandId", "==", me.uid))) : await getDocs(query(collection(db, "quests"), limit(200)));
     qs = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
   } catch (e) { $view.innerHTML = `<p class="msg err">${esc(nice(e))}</p>`; return; }
-  if (!brand) qs = qs.filter(q => !q.closed && q.endDate >= isoToday());
+  if (!brand) qs = qs.filter(q => !q.closed && q.endDate >= isoToday() && (!q.guildId || q.guildId === profile.guildId));
   const card = q => `<a class="card pad" href="#/q/${q.id}" style="text-decoration:none;display:block">
-      <div class="row" style="justify-content:space-between"><h3>${esc(q.title)}</h3>${statusChip(q)}</div>
+      <div class="row" style="justify-content:space-between"><h3>${esc(q.title)}</h3><span class="row" style="gap:6px">${q.guildId ? `<span class="chip teal" style="margin:0">Guild: ${esc(q.guildName)}</span>` : ""}${statusChip(q)}</span></div>
       <p class="small muted" style="margin-top:4px">${esc(q.brandName)} · ${esc(q.startDate)} to ${esc(q.endDate)}${q.budget ? ` · budget USD ${Number(q.budget).toLocaleString()}` : ""}</p>
       <p class="small" style="margin-top:8px">${esc((q.product || "").slice(0, 160))}${(q.product || "").length > 160 ? "…" : ""}</p>
       <div style="margin-top:8px">${(q.platforms || []).map(k => `<span class="chip">${esc((PLATFORMS.find(p => p[0] === k) || [, k])[1])}</span>`).join("")}${(q.niches || []).map(n => `<span class="chip yellow">${esc(n)}</span>`).join("")}</div></a>`;
@@ -1022,14 +1040,17 @@ function readQuestForm() {
   if (data.endDate < data.startDate) throw new Error("The end date must be after the start date.");
   return data;
 }
-function newQuest() {
+async function newQuest(gid) {
   if (profile.role !== "brand") { location.hash = "#/quests"; return; }
-  $view.innerHTML = `${verifyBanner()}<h1 style="font-size:40px">New quest</h1><p class="muted">Creators see everything below before they join.</p>${questForm()}`; wireVerify();
+  let guild = null;
+  if (gid) { try { const gs = await getDoc(doc(db, "guilds", gid)); if (gs.exists()) guild = { id: gid, ...gs.data() }; } catch {} }
+  $view.innerHTML = `${verifyBanner()}<h1 style="font-size:40px">${guild ? `Pitch a quest to ${esc(guild.name)}` : "New quest"}</h1>
+    <p class="muted">${guild ? "Only members of this guild can see it in their list and join." : "Creators see everything below before they join."}</p>${questForm()}`; wireVerify();
   document.getElementById("qf").onsubmit = async e => {
     e.preventDefault();
     try {
       if (!auth.currentUser.emailVerified) throw new Error("Verify your email before publishing a quest.");
-      const data = { ...readQuestForm(), brandId: me.uid, brandName: profile.name, closed: false, createdAt: serverTimestamp() };
+      const data = { ...readQuestForm(), brandId: me.uid, brandName: profile.name, closed: false, createdAt: serverTimestamp(), guildId: guild ? guild.id : "", guildName: guild ? guild.name : "" };
       setMsg("qm", "Publishing…");
       const ref = await addDoc(collection(db, "quests"), data);
       location.hash = "#/q/" + ref.id;
@@ -1044,7 +1065,7 @@ async function questPage(id) {
   const q = { id, ...s.data() };
   const owner = q.brandId === me.uid;
   const info = `
-    <div class="row" style="justify-content:space-between"><h1 style="font-size:38px">${esc(q.title)}</h1>${statusChip(q)}</div>
+    <div class="row" style="justify-content:space-between"><h1 style="font-size:38px">${esc(q.title)}</h1><span class="row" style="gap:6px">${q.guildId ? `<a class="chip teal" style="margin:0;text-decoration:none" href="#/g/${q.guildId}">Guild quest: ${esc(q.guildName)}</a>` : ""}${statusChip(q)}</span></div>
     <p class="muted" style="margin-top:4px">By <a class="link" href="#/u/${q.brandId}">${esc(q.brandName)}</a> · ${esc(q.startDate)} to ${esc(q.endDate)}${q.budget ? ` · budget USD ${Number(q.budget).toLocaleString()}` : ""}</p>
     <div style="margin-top:8px">${(q.platforms || []).map(k => `<span class="chip">${esc((PLATFORMS.find(p => p[0] === k) || [, k])[1])}</span>`).join("")}${(q.niches || []).map(n => `<span class="chip yellow">${esc(n)}</span>`).join("")}</div>
     <div class="card pad" style="margin-top:18px"><h3>About the product</h3><p style="margin-top:6px;white-space:pre-wrap">${esc(q.product)}</p></div>
@@ -1064,6 +1085,7 @@ async function questPage(id) {
   const box = document.getElementById("jq");
   if (!entry) {
     if (!live) { box.innerHTML = `<h3>This quest has ${questStatus(q).toLowerCase()}.</h3>`; return; }
+    if (q.guildId && q.guildId !== profile.guildId) { box.innerHTML = `<h3>For ${esc(q.guildName)} members only</h3><p class="small" style="margin-top:6px"><a class="link" href="#/g/${q.guildId}">See the guild</a></p>`; return; }
     box.innerHTML = `<h3>Join this quest</h3>
       <label style="display:flex;gap:10px;align-items:flex-start;margin-top:10px;cursor:pointer"><input type="checkbox" id="jt" style="width:auto;margin-top:3px"><span class="small">I've read ${esc(q.brandName)}'s quest terms and agree to them. Where they conflict with the QuestCrush Terms, the QuestCrush Terms apply.</span></label>
       <p class="small" style="margin-top:8px">Joining opens a chat with ${esc(q.brandName)} so you can ask questions before you post.</p>
@@ -1152,6 +1174,154 @@ async function questOwnerView(q, info) {
   };
 }
 
+// ---------- guilds ----------
+const GUILD_TAX = 1; // percent of a member's quest earnings that goes to the guild founder
+async function myGuildInvites() {
+  try { const s = await getDocs(collection(db, "users", me.uid, "guildInvites")); return s.docs.map(d => ({ id: d.id, ...d.data() })); } catch { return []; }
+}
+async function guildsPage() {
+  $view.innerHTML = `<p class="muted">Loading…</p>`;
+  if (profile.role === "creator" && profile.guildId) { location.hash = "#/g/" + profile.guildId; return; }
+  let gs = [];
+  try { const s = await getDocs(query(collection(db, "guilds"), limit(200))); gs = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)); } catch {}
+  const creator = profile.role === "creator";
+  const invites = creator ? await myGuildInvites() : [];
+  $view.innerHTML = `<h1 style="font-size:40px">Guilds</h1>
+    <p class="muted" style="max-width:62ch;margin-top:6px">${creator
+      ? `A guild is a crew of creators who take on quests together. You can be in one guild at a time: start your own or join one. Founders receive a ${GUILD_TAX}% guild tax on their members' quest earnings.`
+      : "Guilds are crews of creators. Pitch a quest to a whole guild at once: only its members can join."}</p>
+    ${invites.length ? `<div class="card pad" style="margin-top:18px;background:var(--yellow)"><h3>Guild invites</h3>${invites.map(i => `<p style="margin-top:8px"><a class="link" href="#/g/${i.id}">${esc(i.guildName)}</a> <span class="small muted">from ${esc(i.fromName)}</span></p>`).join("")}</div>` : ""}
+    ${creator ? `<div class="card pad" style="margin-top:18px;max-width:640px"><h3>Start a guild</h3>
+      <form id="gf" class="stack" style="margin-top:10px">
+        <div><label for="g_name">Guild name</label><input id="g_name" required minlength="2" maxlength="40" placeholder="e.g. Manila Mom Runners"></div>
+        <div><label for="g_about">What your guild is about</label><textarea id="g_about" maxlength="600" placeholder="Who's in it, the cohorts you reach, the brands you want"></textarea></div>
+        <p class="small muted">Starting a guild makes you its founder. You'll receive the ${GUILD_TAX}% guild tax on members' quest earnings once payouts launch. You can't leave a guild you founded.</p>
+        <button class="btn" type="submit">Start guild</button><div class="msg" id="gm"></div></form></div>` : ""}
+    <h2 class="display" style="font-size:26px;margin-top:28px">${creator ? "Or join one" : "All guilds"}</h2>
+    <div class="stack" style="margin-top:12px;max-width:760px">${gs.map(g => `<a class="card pad" href="#/g/${g.id}" style="text-decoration:none;display:block">
+      <div class="row" style="justify-content:space-between"><h3>${esc(g.name)}</h3><span class="chip">Guild</span></div>
+      <p class="small muted" style="margin-top:4px">Founded by ${esc(g.ownerName)}</p>
+      ${g.about ? `<p class="small" style="margin-top:6px">${esc(g.about.slice(0, 180))}${g.about.length > 180 ? "…" : ""}</p>` : ""}</a>`).join("") || `<p class="muted">No guilds yet.${creator ? " Be the first." : ""}</p>`}</div>`;
+  const gf = document.getElementById("gf");
+  if (gf) gf.onsubmit = async e => {
+    e.preventDefault();
+    if (!auth.currentUser.emailVerified) return setMsg("gm", "Verify your email first.", true);
+    try {
+      setMsg("gm", "Creating…");
+      const ref = doc(collection(db, "guilds"));
+      const b = writeBatch(db);
+      b.set(ref, { name: document.getElementById("g_name").value.trim(), about: document.getElementById("g_about").value.trim(), ownerId: me.uid, ownerName: profile.name, createdAt: serverTimestamp() });
+      b.set(doc(db, "guilds", ref.id, "members", me.uid), { name: profile.name, photo: profile.photo || "", joinedAt: serverTimestamp() });
+      b.update(doc(db, "users", me.uid), { guildId: ref.id, guildName: document.getElementById("g_name").value.trim() });
+      await b.commit();
+      profile.guildId = ref.id;
+      location.hash = "#/g/" + ref.id;
+    } catch (err) { setMsg("gm", nice(err), true); }
+  };
+}
+
+async function guildPage(gid) {
+  $view.innerHTML = `<p class="muted">Loading…</p>`;
+  const gs = await getDoc(doc(db, "guilds", gid));
+  if (!gs.exists()) { $view.innerHTML = `<p class="muted">Guild not found. <a class="link" href="#/guilds">All guilds</a></p>`; return; }
+  const g = { id: gid, ...gs.data() };
+  const owner = g.ownerId === me.uid;
+  const member = profile.guildId === gid;
+  const [ms, qs] = await Promise.all([
+    getDocs(collection(db, "guilds", gid, "members")).catch(() => ({ docs: [] })),
+    getDocs(query(collection(db, "quests"), where("guildId", "==", gid))).catch(() => ({ docs: [] }))
+  ]);
+  const memberIds = ms.docs.map(d => d.id);
+  const profiles = (await Promise.all(memberIds.slice(0, 100).map(id => getDoc(doc(db, "users", id)).then(s => s.exists() ? { id, ...s.data() } : null).catch(() => null)))).filter(Boolean);
+  const totalReach = profiles.reduce((s, p) => s + reach(p), 0);
+  const cohorts = {}; profiles.forEach(p => (p.niches || []).forEach(n => cohorts[n] = (cohorts[n] || 0) + 1));
+  const topCohorts = Object.entries(cohorts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const platforms = {}; profiles.forEach(p => linkedPlatforms(p).forEach(x => platforms[x.p] = (platforms[x.p] || 0) + (+x.followers || 0)));
+  const guildQuests = qs.docs.map(d => ({ id: d.id, ...d.data() })).filter(q => !q.closed);
+  let posts = [];
+  if (member || owner) { try { const ps = await getDocs(query(collection(db, "guilds", gid, "posts"), orderBy("at", "desc"), limit(30))); posts = ps.docs.map(d => ({ id: d.id, ...d.data() })); } catch {} }
+  const inviteUrl = `${location.origin}/#/g/${gid}`;
+  const canJoin = profile.role === "creator" && !profile.guildId;
+  $view.innerHTML = `<div style="max-width:900px">
+    <div class="row" style="justify-content:space-between"><div><span class="badge">Guild</span><h1 style="font-size:40px;margin-top:8px">${esc(g.name)}</h1></div>
+      <div class="row">${canJoin ? `<button class="btn" id="gj">Join guild</button>` : ""}${member && !owner ? `<button class="btn white small" id="gl">Leave guild</button>` : ""}${profile.role === "brand" ? `<a class="btn teal" href="#/qnew/${gid}">Pitch a quest to this guild</a>` : ""}</div></div>
+    <p class="muted" style="margin-top:4px">Founded by <a class="link" href="#/u/${g.ownerId}">${esc(g.ownerName)}</a>${g.about ? ` · ${esc(g.about)}` : ""}</p>
+    <div class="msg" id="gjm"></div>
+    <div class="steps" style="margin-top:18px">
+      <div class="card pad"><p class="small muted">Members</p><p class="display" style="font-size:34px">${memberIds.length}</p></div>
+      <div class="card pad"><p class="small muted">Combined followers (self-reported)</p><p class="display" style="font-size:34px">${fmtNum(totalReach)}</p></div>
+      <div class="card pad"><p class="small muted">Guild tax to founder</p><p class="display" style="font-size:34px">${GUILD_TAX}%</p><p class="small muted">of members' quest earnings</p></div>
+    </div>
+    <div class="two" style="margin-top:14px">
+      <div class="card pad"><h3>Cohorts this guild reaches</h3><div style="margin-top:8px">${topCohorts.map(([n, c]) => `<span class="chip yellow">${esc(n)} · ${c}</span>`).join("") || `<p class="small muted">Members haven't picked niches yet.</p>`}</div></div>
+      <div class="card pad"><h3>Followers by platform</h3><div style="margin-top:8px">${Object.entries(platforms).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="chip">${esc((PLATFORMS.find(p => p[0] === k) || [, k])[1])} · ${fmtNum(v)}</span>`).join("") || `<p class="small muted">No linked platforms yet.</p>`}</div></div>
+    </div>
+    ${owner ? `<div class="card pad" style="margin-top:14px;background:var(--yellow)"><h3>Guild distribution</h3>
+      <p class="small" style="margin-top:4px">Send an announcement to every member. Attach a quest to rally the guild behind it.</p>
+      <form id="pf2" class="stack" style="margin-top:10px">
+        <textarea id="pt2" maxlength="2000" required placeholder="e.g. Glow Theory's morning-routine quest is live. Who's in?"></textarea>
+        <div><label for="pq2">Attach a quest (optional)</label><select id="pq2"><option value="">No quest</option></select></div>
+        <button class="btn" type="submit">Send to guild</button><div class="msg" id="pm2"></div></form>
+      <p class="small" style="margin-top:12px">Invite creators: share <a class="link" href="${esc(inviteUrl)}">${esc(inviteUrl)}</a> <button class="link small" id="cpi">Copy link</button>, or open a creator's profile and press "Invite to my guild".</p></div>` : ""}
+    ${member || owner ? `<div class="card pad" style="margin-top:14px"><h3>Announcements</h3><div class="stack" style="margin-top:10px">${posts.map(p => `<div style="border-left:4px solid var(--pink);padding-left:12px">
+        <p style="white-space:pre-wrap">${esc(p.text)}</p>${p.questId ? `<p class="small" style="margin-top:4px"><a class="link" href="#/q/${p.questId}">Open quest: ${esc(p.questTitle || "Quest")}</a></p>` : ""}
+        <p class="small muted" style="margin-top:2px">${p.at?.toDate ? p.at.toDate().toLocaleString() : ""}${owner ? ` · <button class="link small" data-del="${p.id}">Delete</button>` : ""}</p></div>`).join("") || `<p class="small muted">No announcements yet.</p>`}</div></div>` : ""}
+    <div class="card pad" style="margin-top:14px"><h3>Guild quests</h3><p class="small muted">Quests brands pitched to this guild. Only members can join.</p>
+      <div style="margin-top:8px">${guildQuests.map(q => `<p style="margin-top:6px"><a class="link" href="#/q/${q.id}">${esc(q.title)}</a> <span class="small muted">· ${esc(q.brandName)} · ${statusChip(q)}</span></p>`).join("") || `<p class="small muted">None yet.</p>`}</div></div>
+    <div class="card pad" style="margin-top:14px"><h3>Members</h3><div style="margin-top:8px">${profiles.map(p => `<a class="chip ${p.id === g.ownerId ? "pink" : "yellow"}" href="#/u/${p.id}" style="text-decoration:none">${esc(p.name || "Creator")}${p.id === g.ownerId ? " · Founder" : ""} · ${fmtNum(reach(p))}</a>`).join("")}</div></div>
+  </div>`;
+  const gj = document.getElementById("gj");
+  if (gj) gj.onclick = async () => {
+    if (!auth.currentUser.emailVerified) return setMsg("gjm", "Verify your email first.", true);
+    try {
+      const b = writeBatch(db);
+      b.set(doc(db, "guilds", gid, "members", me.uid), { name: profile.name, photo: profile.photo || "", joinedAt: serverTimestamp() });
+      b.update(doc(db, "users", me.uid), { guildId: gid, guildName: g.name });
+      await b.commit();
+      try { await deleteDoc(doc(db, "users", me.uid, "guildInvites", gid)); } catch {}
+      profile.guildId = gid; profile.guildName = g.name;
+      guildPage(gid);
+    } catch (err) { setMsg("gjm", nice(err), true); }
+  };
+  const gl = document.getElementById("gl");
+  if (gl) gl.onclick = async () => {
+    try {
+      const b = writeBatch(db);
+      b.delete(doc(db, "guilds", gid, "members", me.uid));
+      b.update(doc(db, "users", me.uid), { guildId: "", guildName: "" });
+      await b.commit();
+      profile.guildId = ""; profile.guildName = "";
+      location.hash = "#/guilds";
+    } catch (err) { setMsg("gjm", nice(err), true); }
+  };
+  if (owner) {
+    try {
+      const open = await getDocs(query(collection(db, "quests"), limit(200)));
+      const sel = document.getElementById("pq2");
+      open.docs.map(d => ({ id: d.id, ...d.data() })).filter(q => !q.closed && q.endDate >= isoToday() && (!q.guildId || q.guildId === gid))
+        .forEach(q => { const o = document.createElement("option"); o.value = q.id; o.textContent = `${q.title} · ${q.brandName}`; sel.appendChild(o); });
+    } catch {}
+    document.getElementById("cpi").onclick = () => { navigator.clipboard.writeText(inviteUrl); document.getElementById("cpi").textContent = "Copied"; };
+    document.getElementById("pf2").onsubmit = async e => {
+      e.preventDefault();
+      const sel = document.getElementById("pq2");
+      try {
+        await addDoc(collection(db, "guilds", gid, "posts"), { from: me.uid, text: document.getElementById("pt2").value.trim(), questId: sel.value || "", questTitle: sel.value ? sel.selectedOptions[0].textContent : "", at: serverTimestamp() });
+        guildPage(gid);
+      } catch (err) { setMsg("pm2", nice(err), true); }
+    };
+    $view.querySelectorAll("[data-del]").forEach(bt => bt.onclick = async () => { try { await deleteDoc(doc(db, "guilds", gid, "posts", bt.dataset.del)); guildPage(gid); } catch {} });
+  }
+}
+
+async function inviteToGuild(uid, name) {
+  try {
+    const g = await getDoc(doc(db, "guilds", profile.guildId));
+    await setDoc(doc(db, "users", uid, "guildInvites", profile.guildId), { guildName: g.data().name, fromName: profile.name, at: serverTimestamp() });
+    return true;
+  } catch { return false; }
+}
+
 // ---------- router ----------
 const PUBLIC = ["", "how", "about", "terms", "privacy", "login", "signup", "reset"];
 async function route() {
@@ -1180,7 +1350,9 @@ async function route() {
     if (r === "me") return await editProfile();
     if (r === "rewards") return await questsPage();
     if (r === "quests") return await questList();
-    if (r === "qnew") return newQuest();
+    if (r === "qnew") return await newQuest(arg);
+    if (r === "guilds") return await guildsPage();
+    if (r === "g" && arg) return await guildPage(arg);
     if (r === "q" && arg) return await questPage(arg);
     location.hash = "#/discover";
   } catch (e) {
