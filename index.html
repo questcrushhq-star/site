@@ -119,7 +119,7 @@
 <main id="view"><p class="muted">Loading…</p></main>
 <footer class="bottom">
   <span>&copy; <span id="yr">2026</span> QuestCrush</span>
-  <span><a href="#/about">About</a> · <a href="#/how">How it works</a> · <a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a> · <a href="mailto:hello@questcrush.com">hello@questcrush.com</a></span>
+  <span><a href="#/about">About</a> · <a href="#/active/brands">Active brands</a> · <a href="#/active/creators">Active creators</a> · <a href="#/how">How it works</a> · <a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a> · <a href="mailto:hello@questcrush.com">hello@questcrush.com</a></span>
 </footer>
 <div id="modal"></div>
 
@@ -197,10 +197,11 @@ const colorFor = id => COLORS[[...String(id)].reduce((s, c) => s + c.charCodeAt(
 const initials = n => String(n || "?").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
 const today = () => Math.floor((Date.now() + 8 * 3600e3) / 864e5);
 const other = r => r === "creator" ? "brand" : "creator";
+const safeImg = u => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u || "") && u.length < 200000 ? u : safeUrl(u);
 const safeUrl = u => /^https:\/\//i.test(u || "") ? u : "";
 function setMsg(id, t, err) { const el = document.getElementById(id); if (el) { el.textContent = t; el.className = "msg" + (err ? " err" : ""); } }
 function avatar(p, id, cls = "") {
-  const url = safeUrl(p.photo);
+  const url = safeImg(p.photo);
   return `<div class="avatar ${cls}" style="background:${colorFor(id)}">${url ? `<img src="${esc(url)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : esc(initials(p.name))}</div>`;
 }
 function stopLive() { unsub.forEach(f => f()); unsub = []; }
@@ -210,11 +211,11 @@ function closeModal() { $modal.innerHTML = ""; }
 function renderNav() {
   const r = location.hash.split("/")[1] || "";
   if (!me) {
-    $nav.innerHTML = `<a href="#/about" class="${r === "about" ? "on" : ""}">About</a><a href="#/login" class="${r === "login" ? "on" : ""}">Log in</a><a class="btn small" href="#/signup">Join</a>`;
+    $nav.innerHTML = `<a href="#/about" class="${r === "about" ? "on" : ""}">About</a><a href="#/active/brands" class="${r === "active" && location.hash.includes("brands") ? "on" : ""}">Brands</a><a href="#/active/creators" class="${r === "active" && location.hash.includes("creators") ? "on" : ""}">Creators</a><a href="#/login" class="${r === "login" ? "on" : ""}">Log in</a><a class="btn small" href="#/signup">Join</a>`;
     return;
   }
   if (!profile) { $nav.innerHTML = `<button id="so">Log out</button>`; document.getElementById("so").onclick = () => signOut(auth); return; }
-  const tabs = [["discover","Discover"],["browse","Browse"],["matches","Matches"],["quests","Quests"],["guilds","Guilds"],["rewards","Rewards"],["me","Profile"]];
+  const tabs = [["discover","Discover"],["browse","Browse"],["matches","Matches"],["quests","Quests"],["guilds","Guilds"],["leaderboard","Leaderboard"],["rewards","Rewards"],["me","Profile"]];
   $nav.innerHTML = tabs.map(([k, l]) => `<a href="#/${k}" class="${r === k || (k === "matches" && r === "chat") || (k === "guilds" && r === "g") || (k === "quests" && (r === "q" || r === "qnew")) ? "on" : ""}">${l}</a>`).join("") + `<button id="so">Log out</button>`;
   document.getElementById("so").onclick = () => signOut(auth);
 }
@@ -282,6 +283,8 @@ function legalPage(kind) {
     <h3>Quests</h3>
     <p>Brands that post a quest must describe the product truthfully, give clear quest details, link to sample content and set out their own quest terms. Creators who join a quest accept that brand's quest terms. Creators must report results honestly, from the platform's own analytics, and keep proof.</p>
     <p><b>Order of priority.</b> These QuestCrush Terms apply to every quest. If a brand's quest terms conflict with these Terms, these Terms apply.</p>
+    <h3>Boosting rights</h3>
+    <p>A brand may only run paid media behind a creator's post after the creator grants boosting rights, either by accepting the brand's tip or by the brand accepting the creator's fee. Each boost carries a fixed USD ${BOOST_FEE} handling fee, paid by the brand on top of the tip. Brands must report media spend and paid results honestly.</p>
     <h3>Guilds</h3>
     <p>Creators can belong to one guild at a time. When quest payouts are made through QuestCrush, ${GUILD_TAX}% of each guild member's quest earnings is paid to the guild's founder as the guild tax. Brands can offer quests to a specific guild; only its members can join those quests.</p>
     <h3>Messaging</h3>
@@ -368,7 +371,7 @@ function loginPage(mode) {
     const em = document.getElementById("em").value.trim();
     try {
       if (reset) { await sendPasswordResetEmail(auth, em, { url: location.origin + "/#/login" }); setMsg("m", "If that email has an account, a reset link is on its way."); }
-      else { setMsg("m", "Logging in…"); await signInWithEmailAndPassword(auth, em, document.getElementById("pw").value); location.hash = "#/discover"; }
+      else { setMsg("m", "Logging in…"); await signInWithEmailAndPassword(auth, em, document.getElementById("pw").value); }
     } catch (err) {
       const c = err?.code || "";
       setMsg("m", c.includes("invalid-credential") || c.includes("wrong-password") || c.includes("user-not-found") ? "That email and password don't match." : nice(err), true);
@@ -410,7 +413,10 @@ function profileForm(p, role, isNew) {
       </div>
       <div class="two">
         ${brand ? `<div><label>Category</label><input id="p_cat" value="${esc(p.category)}" maxlength="40" placeholder="e.g. Skincare"></div>` : ""}
-        <div><label>Photo or logo link (optional)</label><input id="p_photo" value="${esc(p.photo)}" placeholder="https://…" maxlength="300"></div>
+        <div><label for="p_file">${brand ? "Brand logo" : "Your photo"}</label>
+          <div class="row" style="gap:10px;flex-wrap:nowrap"><div id="p_prev" style="width:56px;height:56px;border-radius:14px;border:3px solid var(--navy);overflow:hidden;flex:none;background:var(--soft);display:flex;align-items:center;justify-content:center">${safeImg(p.photo) ? `<img src="${esc(safeImg(p.photo))}" alt="" style="width:100%;height:100%;object-fit:cover">` : ""}</div>
+            <input id="p_file" type="file" accept="image/png,image/jpeg,image/webp" style="min-width:0"></div>
+          <input type="hidden" id="p_photo" value="${esc(p.photo)}"><p class="small muted" id="p_photom" style="margin-top:4px">JPG, PNG or WebP. We resize it for you.</p></div>
       </div>
       <div><label>${brand ? "About the brand and what you're looking for" : "About you and the content you make"}</label><textarea id="p_bio" maxlength="600"${brand ? ' required minlength="30" placeholder="What you make, what you stand for, and the kind of creators you want"' : ""}>${esc(p.bio)}</textarea></div>
       <div><label>${brand ? "Niches you want creators in" : "Your niches"}</label>
@@ -452,6 +458,28 @@ function readProfileForm(role) {
     updatedAt: serverTimestamp()
   };
 }
+function wirePhoto() {
+  const f = document.getElementById("p_file"); if (!f) return;
+  f.onchange = () => {
+    const file = f.files[0]; if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return setMsg("p_photom", "Use a JPG, PNG or WebP image.", true);
+    if (file.size > 15e6) return setMsg("p_photom", "That image is too large (max 15 MB).", true);
+    const img = new Image();
+    img.onload = () => {
+      const max = 320, k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      let q = 0.85, url = c.toDataURL("image/jpeg", q);
+      while (url.length > 150000 && q > 0.4) { q -= 0.1; url = c.toDataURL("image/jpeg", q); }
+      URL.revokeObjectURL(img.src);
+      document.getElementById("p_photo").value = url;
+      document.getElementById("p_prev").innerHTML = `<img src="${url}" alt="" style="width:100%;height:100%;object-fit:cover">`;
+      setMsg("p_photom", "Looks good. It's saved when you save your profile.");
+    };
+    img.onerror = () => setMsg("p_photom", "Couldn't read that image.", true);
+    img.src = URL.createObjectURL(file);
+  };
+}
 function wireContact() {
   const sel = document.getElementById("p_cc"), dial = document.getElementById("p_dial"); if (!sel) return;
   const upd = () => { dial.textContent = "+" + (sel.selectedOptions[0]?.dataset.dial || ""); };
@@ -482,7 +510,7 @@ function onboarding() {
     $view.querySelectorAll("[data-role]").forEach(b => b.onclick = () => { sessionStorage.setItem("qc-role", b.dataset.role); onboarding(); });
     return;
   }
-  $view.innerHTML = profileForm({}, role, true); wireVerify(); wireScorePreview(role); wireContact();
+  $view.innerHTML = profileForm({}, role, true); wireVerify(); wireScorePreview(role); wireContact(); wirePhoto();
   document.getElementById("pf").onsubmit = async e => {
     e.preventDefault(); setMsg("pm", "Saving…");
     try {
@@ -502,7 +530,7 @@ async function editProfile() {
   const dialOf = cc => (COUNTRIES.find(x => x[0] === cc) || [])[2] || "";
   const local = contact.phone ? contact.phone.replace("+" + dialOf(contact.countryCode), "") : "";
   const viewers = await viewersCard();
-  $view.innerHTML = viewers + profileForm({ ...profile, _phone: local }, profile.role, false) + `<p class="small" style="margin-top:20px"><a class="link" href="#/u/${me.uid}">See your public profile</a></p>`; wireVerify(); wireScorePreview(profile.role); wireContact();
+  $view.innerHTML = viewers + profileForm({ ...profile, _phone: local }, profile.role, false) + `<p class="small" style="margin-top:20px"><a class="link" href="#/u/${me.uid}">See your public profile</a></p>`; wireVerify(); wireScorePreview(profile.role); wireContact(); wirePhoto();
   document.getElementById("pf").onsubmit = async e => {
     e.preventDefault(); setMsg("pm", "Saving…");
     try { const c = readContact(); const data = readProfileForm(profile.role); await updateDoc(doc(db, "users", me.uid), data); await saveContact(c); profile = { ...profile, ...data }; setMsg("pm", "Saved."); }
@@ -953,6 +981,9 @@ function aboutPage() {
     </div>
     <p class="small muted">Results are reported by creators for now, with a link to a screenshot from the platform's own analytics. Brands can check each one.</p>
 
+    <h2 class="display" style="font-size:32px;margin-top:20px">Boosting rights and the leaderboard</h2>
+    <p class="muted">The best creator posts deserve media behind them. A brand can offer a creator a tip for boosting rights, or a creator can name a fee to enable boosting. Each boost carries a fixed USD ${BOOST_FEE} handling fee on top of the tip. The ripple report then splits organic impact from media-backed impact, so brands see what the creator earned on their own and what the media added.</p>
+    <p class="muted">Media spend behind a creator's posts feeds the public creator leaderboard, by platform. Brands only boost content that followed the brief and performed, so a high rank means brands trust that creator with their money.</p>
     <h2 class="display" style="font-size:32px;margin-top:20px">The creator economy is gig work</h2>
     <p class="muted">Millions of people now earn from content the way others earn from rides or deliveries: project by project, platform by platform, with no employer and no guaranteed pay. Most creators are small. Each one has a loyal cohort, but alone they're hard for a brand to find, and their income swings from month to month.</p>
     <p class="muted">Gig workers get stronger when they organise. QuestCrush gives creators a way to do that.</p>
@@ -1111,7 +1142,7 @@ async function questPage(id) {
     return;
   }
   box.innerHTML = `<div class="row" style="justify-content:space-between"><h3>You're in. Report your results</h3><a class="btn small white" href="#/chat/${chatId}">Message ${esc(q.brandName)}</a></div>
-    <p class="small muted" style="margin-top:6px">Copy the numbers from the platform's own analytics and add a screenshot link so the brand can check them. Update them any time until the quest ends.</p>
+    <p class="small muted" style="margin-top:6px">Report organic results only (before any paid boost). Copy the numbers from the platform's own analytics and add a screenshot link so the brand can check them. Update them any time until the quest ends.</p>
     <form id="ef" class="stack" style="margin-top:12px">
       <div class="two"><div><label for="e_post">Link to your post</label><input id="e_post" type="url" maxlength="300" value="${esc(entry.postUrl)}" placeholder="https://…"></div>
         <div><label for="e_plat">Platform</label><select id="e_plat">${(q.platforms || []).map(k => `<option value="${k}"${entry.platform === k ? " selected" : ""}>${esc((PLATFORMS.find(p => p[0] === k) || [, k])[1])}</option>`).join("")}</select></div></div>
@@ -1120,7 +1151,8 @@ async function questPage(id) {
       <div class="two"><div><label for="e_eng">Engagements (likes, comments, shares, saves)</label><input id="e_eng" type="number" min="0" value="${entry.engagements || ""}"></div>
         <div><label for="e_proof">Screenshot link (analytics)</label><input id="e_proof" type="url" maxlength="300" value="${esc(entry.proofUrl)}" placeholder="https://…"></div></div>
       <button class="btn" type="submit">Save results</button><div class="msg" id="em"></div></form>
-    <div style="margin-top:16px">${rippleSvg(entry.impressions, entry.views2s, entry.engagements, 220)}${rippleLegend(entry.impressions || 0, entry.views2s || 0, entry.engagements || 0)}</div>`;
+    <div style="margin-top:16px">${rippleSvg(entry.impressions, entry.views2s, entry.engagements, 220)}${rippleLegend(entry.impressions || 0, entry.views2s || 0, entry.engagements || 0)}</div><div id="boostc"></div>`;
+  boostCreatorPanel(q, entry);
   document.getElementById("ef").onsubmit = async e => {
     e.preventDefault();
     const n = x => Math.max(0, Math.min(1e11, Math.round(Number(document.getElementById(x).value) || 0)));
@@ -1148,7 +1180,7 @@ async function questOwnerView(q, info) {
           <div><p class="small muted">Impressions (top of funnel)</p><p class="display" style="font-size:30px">${fmtNum(t.imp)}</p></div>
           <div><p class="small muted">2-second video views · hook rate</p><p class="display" style="font-size:30px">${fmtNum(t.v2)} <span class="small muted">${pct(t.v2, t.imp)}</span></p></div>
           <div><p class="small muted">Engagements · engagement rate</p><p class="display" style="font-size:30px">${fmtNum(t.eng)} <span class="small muted">${pct(t.eng, t.imp)}</span></p></div>
-          <p class="small muted">Reported by creators. Open each screenshot link to check. <a class="link" href="#/about">How to read this</a></p>
+          <p class="small muted">Organic results, reported by creators. Open each screenshot link to check. <a class="link" href="#/about">How to read this</a></p>
         </div></div>
       <div style="overflow-x:auto;margin-top:18px"><table class="tbl"><thead><tr><th>Creator</th><th>Post</th><th>Impressions</th><th>2-sec views</th><th>Engagements</th><th>Eng. rate</th><th>Proof</th><th></th></tr></thead><tbody>
         ${es.map(e => `<tr><td><a class="link" href="#/u/${e.id}">${esc(e.creatorName || "Creator")}</a></td>
@@ -1158,10 +1190,12 @@ async function questOwnerView(q, info) {
           <td><a class="link small" href="#/chat/${[me.uid, e.id].sort().join("_")}">Message</a></td></tr>`).join("") || `<tr><td colspan="8" class="muted">No creators yet. Share the quest link: ${esc(location.origin)}/#/q/${q.id}</td></tr>`}
       </tbody></table></div>
     </div>
+    <div id="boostp"></div>
     ${info}
     <div class="row" style="margin-top:18px"><button class="btn white" id="qe">Edit quest</button><button class="btn white" id="qc">${q.closed ? "Reopen quest" : "Close quest"}</button><div class="msg" id="qcm"></div></div>
     <div id="qedit"></div></div>
     <style>.tbl{border-collapse:collapse;width:100%;font-size:14px}.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}.tbl th{font-size:12px;color:var(--muted);font-weight:700}.dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--navy);vertical-align:-1px;margin-right:2px}@media (max-width:700px){ .pp{ grid-template-columns:1fr !important; } }</style>`;
+  boostOwnerPanel(q, es);
   document.getElementById("qc").onclick = async () => { try { await updateDoc(doc(db, "quests", q.id), { closed: !q.closed, updatedAt: serverTimestamp() }); questPage(q.id); } catch (err) { setMsg("qcm", nice(err), true); } };
   document.getElementById("qe").onclick = () => {
     document.getElementById("qedit").innerHTML = questForm(q);
@@ -1322,8 +1356,144 @@ async function inviteToGuild(uid, name) {
   } catch { return false; }
 }
 
+// ---------- boosting rights ----------
+const BOOST_FEE = 5; // fixed handling fee in USD, paid by the brand on top of the tip
+const boostChip = b => `<span class="chip ${b.status === "accepted" ? "pink" : b.status === "declined" ? "" : "yellow"}" style="margin:0">${b.status === "accepted" ? "Boosting rights granted" : b.status === "declined" ? "Declined" : b.initiatedBy === "brand" ? "Offer sent" : "Request sent"}</span>`;
+const platName = k => (PLATFORMS.find(p => p[0] === k) || [, k || "Post"])[1];
+async function boostsFor(field, questId) {
+  try { const s = await getDocs(query(collection(db, "boosts"), where(field, "==", me.uid))); return s.docs.map(d => ({ id: d.id, ...d.data() })).filter(b => !questId || b.questId === questId); } catch { return []; }
+}
+const sumPaid = bs => bs.filter(b => b.status === "accepted").reduce((a, b) => ({ spend: a.spend + (+b.mediaSpend || 0), imp: a.imp + (+b.paidImpressions || 0), v2: a.v2 + (+b.paidViews2s || 0), eng: a.eng + (+b.paidEngagements || 0) }), { spend: 0, imp: 0, v2: 0, eng: 0 });
+async function createBoost(q, creatorId, creatorName, platform, tip, by) {
+  return addDoc(collection(db, "boosts"), { questId: q.id, questTitle: q.title, brandId: q.brandId, brandName: q.brandName, creatorId, creatorName, platform: platform || "",
+    initiatedBy: by, tip: Math.max(0, Math.round(+tip || 0)), handlingFee: BOOST_FEE, status: "requested", mediaSpend: 0, paidImpressions: 0, paidViews2s: 0, paidEngagements: 0, createdAt: serverTimestamp() });
+}
+async function respondBoost(b, ok) { await updateDoc(doc(db, "boosts", b.id), { status: ok ? "accepted" : "declined", respondedAt: serverTimestamp() }); }
+
+// Brand side, under the ripple report
+async function boostOwnerPanel(q, es) {
+  const box = document.getElementById("boostp"); if (!box) return;
+  const bs = await boostsFor("brandId", q.id);
+  const org = sumEntries(es), paid = sumPaid(bs);
+  const byCreator = id => bs.filter(b => b.creatorId === id);
+  box.innerHTML = `<div class="card pad" style="margin-bottom:22px">
+    <h2 class="display" style="font-size:26px">Organic vs media-backed</h2>
+    <p class="small muted">Organic results are reported by creators. Media-backed results come from boosts you ran with boosting rights, as you report them.</p>
+    <div class="steps" style="margin-top:12px">
+      <div><h3 class="center">Organic</h3>${rippleSvg(org.imp, org.v2, org.eng, 220)}${rippleLegend(org.imp, org.v2, org.eng)}</div>
+      <div><h3 class="center">Media-backed</h3>${rippleSvg(paid.imp, paid.v2, paid.eng, 220)}${rippleLegend(paid.imp, paid.v2, paid.eng)}<p class="small center" style="margin-top:6px">Media spend <b>USD ${paid.spend.toLocaleString()}</b>${paid.imp ? ` · CPM USD ${(paid.spend / paid.imp * 1000).toFixed(2)}` : ""}</p></div>
+      <div><h3 class="center">Combined</h3>${rippleSvg(org.imp + paid.imp, org.v2 + paid.v2, org.eng + paid.eng, 220)}${rippleLegend(org.imp + paid.imp, org.v2 + paid.v2, org.eng + paid.eng)}</div>
+    </div>
+    <h3 style="margin-top:18px">Boosting rights</h3>
+    <p class="small muted">Offer a creator a tip for the right to put media behind their post. A fixed USD ${BOOST_FEE} handling fee is added to each tip, billed when payments launch.</p>
+    <div class="stack" style="margin-top:10px">${es.map(e => { const mine = byCreator(e.id); const open = mine.find(b => b.status !== "declined");
+      return `<div style="border-top:1px solid var(--line);padding-top:10px">
+        <div class="row" style="justify-content:space-between"><b>${esc(e.creatorName || "Creator")}</b><span class="row" style="gap:6px">${mine.map(boostChip).join("")}</span></div>
+        ${mine.filter(b => b.status === "requested" && b.initiatedBy === "creator").map(b => `<p class="small" style="margin-top:6px">${esc(b.creatorName)} asks USD ${b.tip} to enable boosting (+ USD ${BOOST_FEE} handling fee). <button class="btn small" data-acc="${b.id}">Accept</button> <button class="link small" data-dec="${b.id}">Decline</button></p>`).join("")}
+        ${!open ? `<div class="row" style="margin-top:6px;gap:8px;flex-wrap:nowrap"><input type="number" min="1" placeholder="Tip in USD" data-tip="${e.id}" style="max-width:140px"><button class="btn small yellow" data-offer="${e.id}" data-name="${esc(e.creatorName || "")}" data-plat="${esc(e.platform || "")}">Offer boosting tip</button></div>` : ""}
+        ${mine.filter(b => b.status === "accepted").map(b => `<form class="row" data-media="${b.id}" style="margin-top:8px;gap:6px;flex-wrap:wrap">
+          <span class="small muted" style="width:100%">Report the media you ran on ${esc(platName(b.platform))} (from your ads manager)</span>
+          <input type="number" min="0" name="s" placeholder="Spend USD" value="${b.mediaSpend || ""}" style="max-width:120px"><input type="number" min="0" name="i" placeholder="Paid impressions" value="${b.paidImpressions || ""}" style="max-width:150px">
+          <input type="number" min="0" name="v" placeholder="Paid 2-sec views" value="${b.paidViews2s || ""}" style="max-width:150px"><input type="number" min="0" name="e" placeholder="Paid engagements" value="${b.paidEngagements || ""}" style="max-width:160px">
+          <button class="btn small" type="submit">Save</button></form>`).join("")}
+      </div>`; }).join("") || `<p class="small muted">Creators who join this quest will appear here.</p>`}</div><div class="msg" id="bpm"></div></div>`;
+  const reload = () => questPage(q.id);
+  box.querySelectorAll("[data-offer]").forEach(bt => bt.onclick = async () => {
+    const tip = +box.querySelector(`[data-tip="${bt.dataset.offer}"]`).value;
+    if (!(tip > 0)) return setMsg("bpm", "Enter a tip amount.", true);
+    try { await createBoost(q, bt.dataset.offer, bt.dataset.name, bt.dataset.plat, tip, "brand"); reload(); } catch (err) { setMsg("bpm", nice(err), true); }
+  });
+  box.querySelectorAll("[data-acc],[data-dec]").forEach(bt => bt.onclick = async () => {
+    const b = bs.find(x => x.id === (bt.dataset.acc || bt.dataset.dec));
+    try { await respondBoost(b, !!bt.dataset.acc); reload(); } catch (err) { setMsg("bpm", nice(err), true); }
+  });
+  box.querySelectorAll("[data-media]").forEach(f => f.onsubmit = async ev => {
+    ev.preventDefault();
+    const b = bs.find(x => x.id === f.dataset.media);
+    const n = k => Math.max(0, Math.round(+f.elements[k].value || 0));
+    const d = { mediaSpend: n("s"), paidImpressions: n("i"), paidViews2s: n("v"), paidEngagements: n("e"), updatedAt: serverTimestamp() };
+    if (d.paidViews2s > d.paidImpressions || d.paidEngagements > d.paidImpressions) return setMsg("bpm", "Paid views and engagements can't exceed paid impressions.", true);
+    try {
+      const wb = writeBatch(db);
+      wb.update(doc(db, "boosts", b.id), d);
+      wb.set(doc(db, "spend", b.id), { creatorId: b.creatorId, creatorName: b.creatorName, brandId: b.brandId, platform: b.platform || "", mediaSpend: d.mediaSpend, questId: b.questId, at: serverTimestamp() });
+      await wb.commit(); reload();
+    } catch (err) { setMsg("bpm", nice(err), true); }
+  });
+}
+
+// Creator side, under their results form
+async function boostCreatorPanel(q, entry) {
+  const box = document.getElementById("boostc"); if (!box) return;
+  const bs = await boostsFor("creatorId", q.id);
+  const open = bs.find(b => b.status !== "declined");
+  box.innerHTML = `<div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px">
+    <div class="row" style="justify-content:space-between"><h3>Boosting rights</h3><span class="row" style="gap:6px">${bs.map(boostChip).join("")}</span></div>
+    <p class="small muted">Let ${esc(q.brandName)} put paid media behind your post. Media-backed reach counts on the creator leaderboard.</p>
+    ${bs.filter(b => b.status === "requested" && b.initiatedBy === "brand").map(b => `<p class="small" style="margin-top:8px">${esc(q.brandName)} offers a USD ${b.tip} tip for boosting rights. <button class="btn small" data-acc="${b.id}">Accept</button> <button class="link small" data-dec="${b.id}">Decline</button></p>`).join("")}
+    ${!open ? `<div class="row" style="margin-top:8px;gap:8px;flex-wrap:nowrap"><input type="number" min="1" id="bfee" placeholder="Your fee in USD" style="max-width:160px"><button class="btn small yellow" id="breq">Offer boosting rights</button></div>` : ""}
+    ${bs.filter(b => b.status === "accepted").map(b => `<p class="small" style="margin-top:8px">Boosting rights granted for USD ${b.tip}. Media spend reported: USD ${(+b.mediaSpend || 0).toLocaleString()}.</p>`).join("")}
+    <div class="msg" id="bcm"></div></div>`;
+  const rq = document.getElementById("breq");
+  if (rq) rq.onclick = async () => {
+    const fee = +document.getElementById("bfee").value;
+    if (!(fee > 0)) return setMsg("bcm", "Enter your fee.", true);
+    try { await createBoost(q, me.uid, profile.name, entry.platform, fee, "creator"); questPage(q.id); } catch (err) { setMsg("bcm", nice(err), true); }
+  };
+  box.querySelectorAll("[data-acc],[data-dec]").forEach(bt => bt.onclick = async () => {
+    const b = bs.find(x => x.id === (bt.dataset.acc || bt.dataset.dec));
+    try { await respondBoost(b, !!bt.dataset.acc); questPage(q.id); } catch (err) { setMsg("bcm", nice(err), true); }
+  });
+}
+
+// Platform-wide creator leaderboard by media spend behind their posts
+async function leaderboardPage() {
+  $view.innerHTML = `<p class="muted">Loading…</p>`;
+  let rows = [];
+  try { const s = await getDocs(query(collection(db, "spend"), limit(1000))); rows = s.docs.map(d => d.data()); } catch {}
+  const by = {};
+  rows.forEach(r => { const c = by[r.creatorId] ||= { id: r.creatorId, name: r.creatorName, total: 0, posts: 0, brands: new Set(), plat: {} };
+    c.total += +r.mediaSpend || 0; c.posts += 1; c.brands.add(r.brandId); c.plat[r.platform] = (c.plat[r.platform] || 0) + (+r.mediaSpend || 0); });
+  const list = Object.values(by).filter(c => c.total > 0).sort((a, b) => b.total - a.total);
+  const platTotals = {}; rows.forEach(r => platTotals[r.platform] = (platTotals[r.platform] || 0) + (+r.mediaSpend || 0));
+  $view.innerHTML = `<div style="max-width:860px"><h1 style="font-size:40px">Creator leaderboard</h1>
+    <p class="muted" style="margin-top:6px">Ranked by the media spend brands put behind each creator's posts. Brands only boost content that followed the brief and performed, so this is the clearest signal of a creator brands trust.</p>
+    <div style="margin-top:12px">${Object.entries(platTotals).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="chip">${esc(platName(k))} · USD ${Math.round(v).toLocaleString()}</span>`).join("")}</div>
+    <div class="card pad" style="margin-top:16px;overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th>Creator</th><th>Media spend</th><th>Boosted posts</th><th>Brands</th><th>By platform</th></tr></thead><tbody>
+      ${list.map((c, i) => `<tr><td><b>${i + 1}</b></td><td><a class="link" href="#/u/${c.id}">${esc(c.name || "Creator")}</a></td><td>USD ${Math.round(c.total).toLocaleString()}</td><td>${c.posts}</td><td>${c.brands.size}</td>
+        <td>${Object.entries(c.plat).map(([k, v]) => `<span class="chip" style="margin:0 4px 0 0">${esc(platName(k))} ${fmtNum(v)}</span>`).join("")}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">No boosted posts yet. Spend appears here once brands report media run on boosted posts.</td></tr>`}
+    </tbody></table></div><p class="small muted" style="margin-top:10px">Spend is reported by brands from their ads managers.</p></div>
+    <style>.tbl{border-collapse:collapse;width:100%;font-size:14px}.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}.tbl th{font-size:12px;color:var(--muted);font-weight:700}</style>`;
+}
+
+// ---------- active brands and creators (members only) ----------
+async function activePage(kind) {
+  const role = kind === "brands" ? "brand" : "creator";
+  const title = role === "brand" ? "Active brands" : "Active creators";
+  if (!me || !profile) {
+    try { sessionStorage.setItem("qc-next", location.hash); } catch {}
+    $view.innerHTML = `<div class="auth stack center"><span class="badge">Members only</span><h1 style="font-size:40px">${title}</h1>
+      <p class="muted">Log in or join QuestCrush to see the ${role === "brand" ? "brands" : "creators"} active right now.</p>
+      <div class="row" style="justify-content:center"><a class="btn" href="#/login">Log in</a><a class="btn teal" href="#/signup/${role === "brand" ? "creator" : "brand"}">Join free</a></div></div>`;
+    return;
+  }
+  $view.innerHTML = `<p class="muted">Loading…</p>`;
+  let list = [];
+  try { const s = await getDocs(query(collection(db, "users"), where("role", "==", role), limit(300))); list = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.name && p.id !== me.uid); } catch (e) { $view.innerHTML = `<p class="msg err">${esc(nice(e))}</p>`; return; }
+  const ms = p => p.updatedAt?.toMillis?.() || p.createdAt?.toMillis?.() || 0;
+  const cutoff = Date.now() - 30 * 864e5;
+  list = list.filter(p => ms(p) >= cutoff).sort((a, b) => ms(b) - ms(a));
+  const ago = p => { const d = Math.floor((Date.now() - ms(p)) / 864e5); return d < 1 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
+  $view.innerHTML = `<h1 style="font-size:40px">${title}</h1>
+    <p class="muted" style="margin-top:6px">${list.length} ${role === "brand" ? "brand" : "creator"}${list.length === 1 ? "" : "s"} active in the last 30 days.</p>
+    <div class="grid" style="margin-top:20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px">${list.map(p => `<a class="card pad" href="#/u/${p.id}" style="text-decoration:none;display:block">
+      <div class="row" style="flex-wrap:nowrap">${avatar(p, p.id, "sm")}<div style="min-width:0"><h3 style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</h3><p class="small muted">${esc(role === "brand" ? (p.category || p.country || "") : (p.country || ""))}</p></div></div>
+      <div style="margin-top:8px">${role === "creator" ? scoreChip(p) : ""}${(p.niches || []).slice(0, 3).map(n => `<span class="chip">${esc(n)}</span>`).join("")}</div>
+      <p class="small muted" style="margin-top:6px">Active ${ago(p)}${role === "creator" && reach(p) ? ` · ${fmtNum(reach(p))} followers` : ""}</p></a>`).join("") || `<p class="muted">No one active in the last 30 days yet.</p>`}</div>`;
+}
+
 // ---------- router ----------
-const PUBLIC = ["", "how", "about", "terms", "privacy", "login", "signup", "reset"];
+const PUBLIC = ["", "how", "about", "terms", "privacy", "login", "signup", "reset", "active"];
 async function route() {
   stopLive(); closeModal();
   const [, r = "", arg] = location.hash.split("/");
@@ -1331,6 +1501,7 @@ async function route() {
   try {
     if (r === "how") return howPage();
     if (r === "about") return aboutPage();
+    if (r === "active") return await activePage(arg);
     if (r === "terms" || r === "privacy") return legalPage(r);
     if (!me) {
       if (r === "signup") return signupPage(arg);
@@ -1341,7 +1512,7 @@ async function route() {
     }
     if (!profile) return onboarding();
     if (profile.termsVersion !== TERMS_VERSION) return termsGate();
-    if (["", "login", "signup", "reset", "onboarding"].includes(r)) { location.hash = "#/discover"; return; }
+    if (["", "login", "signup", "reset", "onboarding"].includes(r)) { let next = ""; try { next = sessionStorage.getItem("qc-next") || ""; sessionStorage.removeItem("qc-next"); } catch {} location.hash = next || "#/discover"; return; }
     if (r === "discover") return await discover();
     if (r === "browse") return await browse();
     if (r === "matches") return await matchesPage();
@@ -1352,6 +1523,7 @@ async function route() {
     if (r === "quests") return await questList();
     if (r === "qnew") return await newQuest(arg);
     if (r === "guilds") return await guildsPage();
+    if (r === "leaderboard") return await leaderboardPage();
     if (r === "g" && arg) return await guildPage(arg);
     if (r === "q" && arg) return await questPage(arg);
     location.hash = "#/discover";
