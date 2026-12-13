@@ -119,7 +119,7 @@
 <main id="view"><p class="muted">Loading…</p></main>
 <footer class="bottom">
   <span>&copy; <span id="yr">2026</span> QuestCrush</span>
-  <span><a href="#/how">How it works</a> · <a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a> · <a href="mailto:hello@questcrush.com">hello@questcrush.com</a></span>
+  <span><a href="#/about">About</a> · <a href="#/how">How it works</a> · <a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a> · <a href="mailto:hello@questcrush.com">hello@questcrush.com</a></span>
 </footer>
 <div id="modal"></div>
 
@@ -210,11 +210,11 @@ function closeModal() { $modal.innerHTML = ""; }
 function renderNav() {
   const r = location.hash.split("/")[1] || "";
   if (!me) {
-    $nav.innerHTML = `<a href="#/login" class="${r === "login" ? "on" : ""}">Log in</a><a class="btn small" href="#/signup">Join</a>`;
+    $nav.innerHTML = `<a href="#/about" class="${r === "about" ? "on" : ""}">About</a><a href="#/login" class="${r === "login" ? "on" : ""}">Log in</a><a class="btn small" href="#/signup">Join</a>`;
     return;
   }
   if (!profile) { $nav.innerHTML = `<button id="so">Log out</button>`; document.getElementById("so").onclick = () => signOut(auth); return; }
-  const tabs = [["discover","Discover"],["browse","Browse"],["matches","Matches"],["quests","Quests"],["me","Profile"]];
+  const tabs = [["discover","Discover"],["browse","Browse"],["matches","Matches"],["quests","Quests"],["rewards","Rewards"],["me","Profile"]];
   $nav.innerHTML = tabs.map(([k, l]) => `<a href="#/${k}" class="${r === k || (k === "matches" && r === "chat") ? "on" : ""}">${l}</a>`).join("") + `<button id="so">Log out</button>`;
   document.getElementById("so").onclick = () => signOut(auth);
 }
@@ -254,9 +254,10 @@ function landing() {
       </div>
     </section>
     <section class="card pad" style="margin-top:40px;background:var(--yellow)">
-      <span class="badge">Coming soon</span>
+      <span class="badge">New</span>
       <h2 class="display" style="font-size:28px;margin-top:10px">Quests</h2>
-      <p style="margin-top:8px;max-width:60ch">Brands post a funded mission across the platforms they choose. Creators post, a public leaderboard tracks engagement, and the prize pool is split by results after the end date.</p>
+      <p style="margin-top:8px;max-width:60ch">Brands post a quest with the product, the brief, sample content and their terms. Creators join, post, and report results, and the brand sees it all as a ripple: impressions, 2-second views and engagements.</p>
+      <p style="margin-top:14px"><a class="btn white small" href="#/about">Why QuestCrush</a></p>
     </section>`;
 }
 
@@ -266,6 +267,8 @@ function howPage() {
     <p class="lede" style="max-width:none">Deals work better when both sides chose each other. QuestCrush only lets people talk when the interest is mutual.</p>
     <div class="card pad stack"><h3>For creators</h3><p class="muted">Link every platform you post on with your follower counts, niches, rates and the brands you've worked with. Your profile score rises with each platform and your reach. Crush on brands you'd genuinely post about.</p></div>
     <div class="card pad stack"><h3>For brands</h3><p class="muted">Tell creators what you make, your budget per collab and the niches you're after. Crush on creators who fit.</p></div>
+    <div class="card pad stack"><h3>Quests</h3><p class="muted">Brands post a quest with the product, the brief, sample content and their own terms. Creators who join can message the brand right away, post, and report impressions, 2-second views and engagements with a screenshot. Brands see the totals as a ripple report.</p></div>
+    <div class="card pad stack"><h3>Who can message whom</h3><p class="muted">Only mutual matches, and creators who joined a brand's quest, can message each other. Nobody else can.</p></div>
     <div class="card pad stack"><h3>Daily crushes</h3><p class="muted">Everyone gets ${FREE_LIKES} free crushes a day, reset at midnight Manila time. Passing is unlimited. Each person you invite who joins and verifies their email adds ${BONUS_PER_REFERRAL} crushes a day, up to ${BONUS_CAP} extra.</p></div>
     <div class="card pad stack"><h3>Partners on your profile</h3><p class="muted">Add past partners yourself. When you complete a deal with a match, both of you confirm it, and it appears on both profiles as a verified QuestCrush partnership.</p></div>
     <div class="card pad stack"><h3>Disclosure</h3><p class="muted">Paid posts still need to be labelled as ads on every platform. A genuine match doesn't change that.</p></div>
@@ -276,6 +279,12 @@ function legalPage(kind) {
   const terms = `<h1 style="font-size:40px">Terms</h1>
     <p>QuestCrush is in early access. By joining you agree to use real information about yourself or the brand you represent, to only crush on and message people in good faith, and to follow each social platform's rules, including labelling paid content as an ad.</p>
     <p>QuestCrush introduces brands and creators. Any deal you agree is between you and the other party. QuestCrush does not handle payments for deals today.</p>
+    <h3>Quests</h3>
+    <p>Brands that post a quest must describe the product truthfully, give clear quest details, link to sample content and set out their own quest terms. Creators who join a quest accept that brand's quest terms. Creators must report results honestly, from the platform's own analytics, and keep proof.</p>
+    <p><b>Order of priority.</b> These QuestCrush Terms apply to every quest. If a brand's quest terms conflict with these Terms, these Terms apply.</p>
+    <h3>Messaging</h3>
+    <p>Only members who matched, or a creator who joined a brand's quest and that brand, can message each other. Don't use messages for spam or to take payments outside an agreed deal in bad faith.</p>
+    <p class="small muted">Version ${TERMS_VERSION}.</p>
     <p>We may remove profiles that are fake, abusive or spam. Questions: <a href="mailto:hello@questcrush.com">hello@questcrush.com</a>.</p>`;
   const privacy = `<h1 style="font-size:40px">Privacy</h1>
     <p>We store your email address, the profile you fill in, your crushes, matches and messages. Profiles are visible to signed-in members. Messages are visible only to the two people in the match. Crushes are private unless they're mutual.</p>
@@ -401,7 +410,7 @@ function profileForm(p, role, isNew) {
         ${brand ? `<div><label>Category</label><input id="p_cat" value="${esc(p.category)}" maxlength="40" placeholder="e.g. Skincare"></div>` : ""}
         <div><label>Photo or logo link (optional)</label><input id="p_photo" value="${esc(p.photo)}" placeholder="https://…" maxlength="300"></div>
       </div>
-      <div><label>${brand ? "About the brand and what you're looking for" : "About you and the content you make"}</label><textarea id="p_bio" maxlength="600">${esc(p.bio)}</textarea></div>
+      <div><label>${brand ? "About the brand and what you're looking for" : "About you and the content you make"}</label><textarea id="p_bio" maxlength="600"${brand ? ' required minlength="30" placeholder="What you make, what you stand for, and the kind of creators you want"' : ""}>${esc(p.bio)}</textarea></div>
       <div><label>${brand ? "Niches you want creators in" : "Your niches"}</label>
         <div>${NICHES.map(n => `<label class="chip" style="cursor:pointer;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="niche" value="${n}" style="width:auto"${(p.niches || []).includes(n) ? " checked" : ""}> ${n}</label>`).join("")}</div>
       </div>
@@ -420,6 +429,7 @@ function profileForm(p, role, isNew) {
         <div><label>${brand ? "Budget per collab, up to (USD)" : "Rate per post, up to (USD)"}</label><input id="p_max" type="number" min="0" value="${p.priceMax ?? ""}"></div>
       </div>
       <div><label>${brand ? "Creators you've partnered with (comma separated)" : "Brands you've partnered with (comma separated)"}</label><input id="p_partners" value="${esc((p.pastPartners || []).join(", "))}" maxlength="400"></div>
+      ${isNew ? termsBox() : ""}
       <button class="btn" type="submit">${isNew ? "Start discovering" : "Save profile"}</button>
       <div class="msg" id="pm"></div>
     </form>`;
@@ -475,12 +485,13 @@ function onboarding() {
     e.preventDefault(); setMsg("pm", "Saving…");
     try {
       const contact = readContact();
-      const data = { ...readProfileForm(role), createdAt: serverTimestamp() };
+      if (!document.getElementById("p_terms").checked) throw new Error("Please accept the QuestCrush Terms.");
+      const data = { ...readProfileForm(role), createdAt: serverTimestamp(), termsVersion: TERMS_VERSION, termsAcceptedAt: serverTimestamp() };
       const ref = pendingRef();
       if (ref && ref !== me.uid) data.referredBy = ref;
       await setDoc(doc(db, "users", me.uid), data);
       await saveContact(contact);
-      profile = data; renderNav(); location.hash = "#/quests";
+      profile = data; renderNav(); location.hash = "#/rewards";
     } catch (err) { setMsg("pm", nice(err), true); }
   };
 }
@@ -488,7 +499,8 @@ async function editProfile() {
   let contact = {}; try { const c = await getDoc(doc(db, "users", me.uid, "private", "contact")); contact = c.exists() ? c.data() : {}; } catch {}
   const dialOf = cc => (COUNTRIES.find(x => x[0] === cc) || [])[2] || "";
   const local = contact.phone ? contact.phone.replace("+" + dialOf(contact.countryCode), "") : "";
-  $view.innerHTML = profileForm({ ...profile, _phone: local }, profile.role, false) + `<p class="small" style="margin-top:20px"><a class="link" href="#/u/${me.uid}">See your public profile</a></p>`; wireVerify(); wireScorePreview(profile.role); wireContact();
+  const viewers = await viewersCard();
+  $view.innerHTML = viewers + profileForm({ ...profile, _phone: local }, profile.role, false) + `<p class="small" style="margin-top:20px"><a class="link" href="#/u/${me.uid}">See your public profile</a></p>`; wireVerify(); wireScorePreview(profile.role); wireContact();
   document.getElementById("pf").onsubmit = async e => {
     e.preventDefault(); setMsg("pm", "Saving…");
     try { const c = readContact(); const data = readProfileForm(profile.role); await updateDoc(doc(db, "users", me.uid), data); await saveContact(c); profile = { ...profile, ...data }; setMsg("pm", "Saved."); }
@@ -614,7 +626,7 @@ async function crush(c) {
 function paywall() {
   modal(`<span class="badge">QuestCrush Plus</span><h2 class="display" style="font-size:28px;margin-top:10px">You've used today's ${dailyLimit()} crushes</h2>
     <p class="muted" style="margin-top:8px">Crushes reset at midnight Manila time. Invite friends to earn ${BONUS_PER_REFERRAL} more crushes a day for each one who joins. QuestCrush Plus is coming soon.</p>
-    <div class="row" style="margin-top:18px"><a class="btn" href="#/quests" id="gq">Invite and earn crushes</a><button class="btn yellow small" id="wl">Tell me about Plus</button><button class="link" id="cl">Close</button></div><div class="msg" id="wm"></div>`);
+    <div class="row" style="margin-top:18px"><a class="btn" href="#/rewards" id="gq">Invite and earn crushes</a><button class="btn yellow small" id="wl">Tell me about Plus</button><button class="link" id="cl">Close</button></div><div class="msg" id="wm"></div>`);
   document.getElementById("gq").onclick = closeModal;
   document.getElementById("cl").onclick = closeModal;
   document.getElementById("wl").onclick = async () => { try { await setDoc(doc(db, "waitlist", me.uid), { email: me.email, role: profile.role, at: serverTimestamp() }); } catch {} setMsg("wm", "You're on the list."); };
@@ -678,6 +690,7 @@ async function profilePage(uid) {
   } catch {}
   const isMe = me && uid === me.uid;
   const brand = p.role === "brand";
+  if (!isMe) recordView(uid);
   $view.innerHTML = `<div style="display:grid;grid-template-columns:minmax(200px,300px) 1fr;gap:28px" class="pp">
       <div>${avatar(p, uid)}${isMe ? `<p style="margin-top:14px"><a class="btn small white" href="#/me">Edit profile</a></p>` : ""}</div>
       <div>${cardInfo(p, uid)}
@@ -717,7 +730,7 @@ async function matchesPage() {
     ml.innerHTML = list.map(m => { const oid = m.users.find(u => u !== me.uid); return `
       <a class="card pad row" style="text-decoration:none;flex-wrap:nowrap" href="#/chat/${m.id}">
         ${avatar({ name: m.names?.[oid], photo: m.photos?.[oid] }, oid, "sm")}
-        <div style="min-width:0;flex:1"><div class="row" style="gap:8px"><h3>${esc(m.names?.[oid] || "Match")}</h3>${m.partnered?.[me.uid] && m.partnered?.[oid] ? `<span class="chip pink" style="margin:0">Partnered</span>` : ""}</div>
+        <div style="min-width:0;flex:1"><div class="row" style="gap:8px"><h3>${esc(m.names?.[oid] || "Match")}</h3>${m.partnered?.[me.uid] && m.partnered?.[oid] ? `<span class="chip pink" style="margin:0">Partnered</span>` : ""}${m.via === "quest" ? `<span class="chip teal" style="margin:0" title="${esc(m.questTitle || "")}">Quest</span>` : ""}</div>
         <p class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.lastText || "New match. Say hi.")}</p></div></a>`; }).join("")
       || `<div class="empty card pad"><h2 class="display" style="font-size:26px">No matches yet</h2><p class="muted" style="margin-top:8px">When someone you crushed on crushes back, they'll show up here.</p><p style="margin-top:16px"><a class="btn" href="#/discover">Start swiping</a></p></div>`;
   }, err => { const ml = document.getElementById("ml"); if (ml) ml.innerHTML = `<p class="msg err">${esc(nice(err))}</p>`; });
@@ -756,7 +769,7 @@ async function chatPage(id) {
   const bb = document.getElementById("bb");
   const off2 = onSnapshot(query(collection(db, "matches", id, "messages"), orderBy("at", "asc"), limit(500)), snap => {
     bb.innerHTML = snap.docs.map(d => { const x = d.data(); return `<div class="bubble ${x.from === me.uid ? "me" : "them"}">${esc(x.text)}</div>`; }).join("")
-      || `<p class="small muted center" style="margin:auto">You matched. Start with what you love about them, then talk deliverables and fees.</p>`;
+      || `<p class="small muted center" style="margin:auto">${m.via === "quest" ? `Quest chat for "${esc(m.questTitle || "")}". Ask about the brief, deliverables and timing.` : "You matched. Start with what you love about them, then talk deliverables and fees."}</p>`;
     bb.scrollTop = bb.scrollHeight;
   }, err => setMsg("cm", nice(err), true));
   unsub.push(off1, off2);
@@ -831,7 +844,7 @@ async function questsPage() {
   const creatorMsg = `I'm finding brand deals on QuestCrush, where brands and creators pick each other. Join with my link: ${inviteLink("creator")}`;
   $view.innerHTML = `${verifyBanner()}
     <div class="row" style="justify-content:space-between;align-items:flex-end">
-      <div><span class="badge">Starter quests</span><h1 style="font-size:40px;margin-top:10px">Level up your QuestCrush</h1></div>
+      <div><span class="badge">Starter quests and rewards</span><h1 style="font-size:40px;margin-top:10px">Level up your QuestCrush</h1></div>
       <span class="counter">♥ ${dailyLimit()} crushes a day${myBonus ? ` (+${myBonus} earned)` : ""}</span>
     </div>
     <div class="card" style="margin-top:20px;height:22px;overflow:hidden;box-shadow:3px 3px 0 var(--navy)"><div style="height:100%;width:${pct}%;background:var(--pink);transition:width .4s"></div></div>
@@ -863,14 +876,291 @@ async function questsPage() {
   $view.querySelectorAll("[data-share]").forEach(b => b.onclick = () => navigator.share({ title: "QuestCrush", text: b.dataset.share === "brand" ? brandMsg : creatorMsg }).catch(() => {}));
 }
 
+// ---------- terms ----------
+const TERMS_VERSION = "2026-12-13";
+const termsBox = () => `<label class="card pad" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;box-shadow:none">
+  <input type="checkbox" id="p_terms" required style="width:auto;margin-top:3px">
+  <span class="small">I agree to the QuestCrush <a class="link" href="#/terms" target="_blank">Terms</a> and <a class="link" href="#/privacy" target="_blank">Privacy</a> notes. Where a brand's quest terms conflict with the QuestCrush Terms, the QuestCrush Terms apply.</span></label>`;
+function termsGate() {
+  $view.innerHTML = `<div class="auth stack"><h1 style="font-size:36px">Updated terms</h1>
+    <p class="muted">Before you continue, please accept the QuestCrush Terms. They now cover brand quests, and they take priority over any brand's own quest terms.</p>
+    <form id="tg" class="stack">${termsBox()}<button class="btn" type="submit">Accept and continue</button><div class="msg" id="tm"></div></form></div>`;
+  document.getElementById("tg").onsubmit = async e => {
+    e.preventDefault();
+    try { await updateDoc(doc(db, "users", me.uid), { termsVersion: TERMS_VERSION, termsAcceptedAt: serverTimestamp() }); profile.termsVersion = TERMS_VERSION; route(); }
+    catch (err) { setMsg("tm", nice(err), true); }
+  };
+}
+
+// ---------- about ----------
+function rippleSvg(imp, v2, eng, size = 300, labels = true) {
+  imp = Math.max(0, +imp || 0); v2 = Math.min(imp, Math.max(0, +v2 || 0)); eng = Math.min(imp, Math.max(0, +eng || 0));
+  const c = size / 2, R = c - 6;
+  const r = x => imp ? Math.max(imp && x ? 14 : 0, R * Math.sqrt(x / imp)) : 0;
+  const rings = [
+    { v: imp, rr: R, fill: "#FFE600", label: "Impressions" },
+    { v: v2, rr: r(v2), fill: "#00C2B8", label: "2-sec views" },
+    { v: eng, rr: r(eng), fill: "#FF2E88", label: "Engagements" }
+  ];
+  return `<svg viewBox="0 0 ${size} ${size}" width="100%" style="max-width:${size}px;display:block;margin:0 auto" role="img" aria-label="Ripple: ${fmtNum(imp)} impressions, ${fmtNum(v2)} two-second views, ${fmtNum(eng)} engagements">
+    ${imp ? rings.map(g => g.rr ? `<circle cx="${c}" cy="${c}" r="${g.rr.toFixed(1)}" fill="${g.fill}" stroke="#1B1340" stroke-width="3"/>` : "").join("")
+      : `<circle cx="${c}" cy="${c}" r="${R}" fill="#F4F1FF" stroke="#1B1340" stroke-width="3" stroke-dasharray="8 8"/><text x="${c}" y="${c + 5}" text-anchor="middle" font-size="14" fill="#6B6488">No results yet</text>`}
+    ${imp && labels ? `<text x="${c}" y="${(c - R + 26).toFixed(0)}" text-anchor="middle" font-weight="700" font-size="13" fill="#1B1340">${fmtNum(imp)}</text>` : ""}
+    ${imp && labels && rings[1].rr > 40 ? `<text x="${c}" y="${(c - rings[1].rr + 22).toFixed(0)}" text-anchor="middle" font-weight="700" font-size="13" fill="#1B1340">${fmtNum(v2)}</text>` : ""}
+    ${imp && labels && eng ? `<text x="${c}" y="${c + 5}" text-anchor="middle" font-weight="700" font-size="13" fill="#fff">${fmtNum(eng)}</text>` : ""}
+  </svg>`;
+}
+const rippleLegend = (imp, v2, eng) => `<div class="row" style="justify-content:center;gap:14px;margin-top:12px">
+  <span class="small"><span class="dot" style="background:#FFE600"></span> Impressions ${imp != null ? `<b>${fmtNum(imp)}</b>` : ""}</span>
+  <span class="small"><span class="dot" style="background:#00C2B8"></span> 2-sec views ${v2 != null ? `<b>${fmtNum(v2)}</b>${imp ? ` · ${(v2 / imp * 100).toFixed(1)}%` : ""}` : ""}</span>
+  <span class="small"><span class="dot" style="background:#FF2E88"></span> Engagements ${eng != null ? `<b>${fmtNum(eng)}</b>${imp ? ` · ${(eng / imp * 100).toFixed(1)}%` : ""}` : ""}</span></div>`;
+
+function aboutPage() {
+  $view.innerHTML = `<div style="max-width:760px" class="stack">
+    <h1 style="font-size:44px">Why QuestCrush</h1>
+    <p class="lede" style="max-width:none">Marketing used to be a brand talking at an audience. Now the audience talks back, and the people with the loudest voices are creators. QuestCrush is built for that.</p>
+    <div class="card pad stack"><div class="num" style="background:var(--yellow)">1</div><h3>A brand is what people say it is</h3>
+      <p class="muted">Users and creators define a brand as much as the brand does. Marketing is no longer one-way. It's a match: the brand picks the voices it wants, and those voices choose the brands they want to stand behind.</p></div>
+    <div class="card pad stack"><div class="num" style="background:var(--teal)">2</div><h3>From segments to cohorts</h3>
+      <p class="muted">The old target persona was a whole segment, like "female, 18 to 45". Today we plan around cohorts: groups of people bound by interests, routines and communities. Niches on QuestCrush are those cohorts.</p></div>
+    <div class="card pad stack"><div class="num" style="background:var(--pink);color:#fff">3</div><h3>One person, many cohorts</h3>
+      <p class="muted">A single creator belongs to several cohorts at once. Sam can be a mom and an athlete, so Sam reaches parents and the running crowd in the same post. That's why creators pick several niches and link every platform they post on.</p></div>
+    <div class="card pad stack"><div class="num" style="background:#B9A7FF">4</div><h3>Authenticity wins</h3>
+      <p class="muted">Audiences can tell when a creator doesn't believe in what they're selling. Matching lets creators look for the brands they already love and ask to work with them, so the content is honest, and it performs better.</p></div>
+
+    <h2 class="display" style="font-size:32px;margin-top:20px">The ripple report</h2>
+    <p class="muted">Every quest gets a ripple report. Think of a stone dropped in water: the outer ring is how far the content travelled, and each inner ring is how deeply people engaged with it.</p>
+    <div class="card pad">
+      <div style="display:grid;grid-template-columns:minmax(200px,300px) 1fr;gap:24px;align-items:center" class="pp">
+        <div>${rippleSvg(1000000, 380000, 62000, 280)}${rippleLegend(1000000, 380000, 62000)}</div>
+        <div class="stack" style="margin-top:0">
+          <div><h3><span class="dot" style="background:#FFE600"></span> Outer ring: impressions</h3><p class="small muted">Top of the funnel. How many times the content was shown.</p></div>
+          <div><h3><span class="dot" style="background:#00C2B8"></span> Middle ring: 2-second video views</h3><p class="small muted">People who stopped scrolling. The share of impressions that became a view is the hook rate.</p></div>
+          <div><h3><span class="dot" style="background:#FF2E88"></span> Inner ring: engagements</h3><p class="small muted">Likes, comments, shares and saves. The people who did something about it.</p></div>
+          <p class="small muted">Example figures. Ring areas are drawn to scale, so a thin outer band means most people who saw it also watched.</p>
+        </div>
+      </div>
+    </div>
+    <p class="small muted">Results are reported by creators for now, with a link to a screenshot from the platform's own analytics. Brands can check each one.</p>
+
+    <div class="row" style="margin-top:20px;gap:10px"><h2 class="display" style="font-size:32px">AI on QuestCrush</h2><span class="badge">Coming soon</span></div>
+    <div class="two" style="margin-top:0">
+      <div class="card pad"><h3>AI reporting for brands</h3><p class="muted" style="margin-top:6px">A plain-language read of every ripple report: which creators and cohorts drove the views and engagement, where people dropped off between impression and view, and what to change in your next quest.</p></div>
+      <div class="card pad"><h3>AI match recommendations</h3><p class="muted" style="margin-top:6px">Suggested creators for brands and brands for creators, based on overlapping cohorts, past partners, content style and how similar matches have performed, so your daily crushes go where they're most likely to land.</p></div>
+    </div>
+    <p class="row"><a class="btn" href="#/signup/creator">I'm a creator</a><a class="btn teal" href="#/signup/brand">I'm a brand</a></p>
+  </div>
+  <style>.dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--navy);vertical-align:-1px;margin-right:2px}@media (max-width:700px){ .pp{ grid-template-columns:1fr !important; } }</style>`;
+}
+
+// ---------- profile views ----------
+async function recordView(uid) {
+  if (!me || !profile || uid === me.uid) return;
+  try { await setDoc(doc(db, "users", uid, "views", me.uid), { name: profile.name || "", role: profile.role, photo: profile.photo || "", at: serverTimestamp() }); } catch {}
+}
+async function viewersCard() {
+  let list = [];
+  try { const s = await getDocs(query(collection(db, "users", me.uid, "views"), orderBy("at", "desc"), limit(30))); list = s.docs.map(d => ({ id: d.id, ...d.data() })); } catch {}
+  const ago = t => { const ms = Date.now() - (t?.toMillis?.() || Date.now()); const m = Math.floor(ms / 6e4); return m < 60 ? `${Math.max(1, m)}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`; };
+  return `<div class="card pad" style="max-width:720px;margin-bottom:22px">
+    <div class="row" style="justify-content:space-between"><h3>Who viewed your profile</h3><span class="chip">${list.length}${list.length === 30 ? "+" : ""}</span></div>
+    <div style="margin-top:10px">${list.length ? list.map(v => `<a class="chip ${v.role === "brand" ? "teal" : "yellow"}" href="#/u/${v.id}" style="text-decoration:none">${esc(v.name || "Member")} · ${v.role === "brand" ? "Brand" : "Creator"} · ${ago(v.at)}</a>`).join("") : `<p class="small muted">No views yet. A complete profile with every platform linked gets found more.</p>`}</div></div>`;
+}
+
+// ---------- brand quests ----------
+const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const questStatus = q => q.closed ? "Closed" : q.startDate > isoToday() ? "Upcoming" : q.endDate < isoToday() ? "Ended" : "Live";
+const statusChip = q => { const s = questStatus(q); return `<span class="chip ${s === "Live" ? "pink" : s === "Upcoming" ? "teal" : ""}" style="margin:0">${s}</span>`; };
+const sumEntries = es => es.reduce((a, e) => ({ imp: a.imp + (+e.impressions || 0), v2: a.v2 + (+e.views2s || 0), eng: a.eng + (+e.engagements || 0) }), { imp: 0, v2: 0, eng: 0 });
+
+async function questList() {
+  $view.innerHTML = `<p class="muted">Loading…</p>`;
+  const brand = profile.role === "brand";
+  let qs = [];
+  try {
+    const s = brand ? await getDocs(query(collection(db, "quests"), where("brandId", "==", me.uid))) : await getDocs(query(collection(db, "quests"), limit(200)));
+    qs = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+  } catch (e) { $view.innerHTML = `<p class="msg err">${esc(nice(e))}</p>`; return; }
+  if (!brand) qs = qs.filter(q => !q.closed && q.endDate >= isoToday());
+  const card = q => `<a class="card pad" href="#/q/${q.id}" style="text-decoration:none;display:block">
+      <div class="row" style="justify-content:space-between"><h3>${esc(q.title)}</h3>${statusChip(q)}</div>
+      <p class="small muted" style="margin-top:4px">${esc(q.brandName)} · ${esc(q.startDate)} to ${esc(q.endDate)}${q.budget ? ` · budget USD ${Number(q.budget).toLocaleString()}` : ""}</p>
+      <p class="small" style="margin-top:8px">${esc((q.product || "").slice(0, 160))}${(q.product || "").length > 160 ? "…" : ""}</p>
+      <div style="margin-top:8px">${(q.platforms || []).map(k => `<span class="chip">${esc((PLATFORMS.find(p => p[0] === k) || [, k])[1])}</span>`).join("")}${(q.niches || []).map(n => `<span class="chip yellow">${esc(n)}</span>`).join("")}</div></a>`;
+  $view.innerHTML = `<div class="row" style="justify-content:space-between"><h1 style="font-size:40px">${brand ? "Your quests" : "Open quests"}</h1>
+      ${brand ? `<a class="btn" href="#/qnew">New quest</a>` : ""}</div>
+    <p class="muted" style="margin-top:6px">${brand ? "Post a quest, let creators join, and track the ripple: impressions, 2-second views and engagements." : "Join a quest from a brand you'd genuinely post about. Joining opens a chat with the brand so you can ask questions."}</p>
+    <div class="stack" style="margin-top:20px;max-width:760px">${qs.map(card).join("") || `<div class="empty card pad"><h2 class="display" style="font-size:24px">${brand ? "No quests yet" : "No open quests right now"}</h2><p class="muted" style="margin-top:8px">${brand ? "Your first quest takes about five minutes." : "Check back soon, or crush on brands you love in Discover."}</p></div>`}</div>
+    <p class="small" style="margin-top:20px"><a class="link" href="#/about">How the ripple report works</a></p>`;
+}
+
+function questForm(q = {}) {
+  return `<form id="qf" class="stack" style="max-width:720px;margin-top:20px">
+    <div><label for="q_title">Quest title</label><input id="q_title" required maxlength="80" value="${esc(q.title)}" placeholder="e.g. Show us your 5-minute morning routine"></div>
+    <div><label for="q_product">About the product</label><textarea id="q_product" required minlength="20" maxlength="1200" placeholder="What it is, who it's for, what makes it different">${esc(q.product)}</textarea></div>
+    <div><label for="q_details">Quest details</label><textarea id="q_details" required minlength="20" maxlength="2000" placeholder="What creators should make, must-say points, hashtags, dos and don'ts, deliverables">${esc(q.details)}</textarea></div>
+    <div><label for="q_sample">Link to sample content</label><input id="q_sample" type="url" required maxlength="300" value="${esc(q.sampleUrl)}" placeholder="https://… a post or reference video"></div>
+    <div><label>Platforms</label><div>${PLATFORMS.map(([k, l]) => `<label class="chip" style="cursor:pointer;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="qplat" value="${k}" style="width:auto"${(q.platforms || []).includes(k) ? " checked" : ""}> ${l}</label>`).join("")}</div></div>
+    <div><label>Creator niches (cohorts)</label><div>${NICHES.map(n => `<label class="chip" style="cursor:pointer;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="qniche" value="${n}" style="width:auto"${(q.niches || []).includes(n) ? " checked" : ""}> ${n}</label>`).join("")}</div></div>
+    <div class="two"><div><label for="q_start">Start date</label><input id="q_start" type="date" required value="${esc(q.startDate || isoToday())}"></div>
+      <div><label for="q_end">End date</label><input id="q_end" type="date" required value="${esc(q.endDate)}"></div></div>
+    <div><label for="q_budget">Total budget (USD, shown to creators)</label><input id="q_budget" type="number" min="0" value="${q.budget ?? ""}"></div>
+    <div><label for="q_terms">Your terms for this quest</label><textarea id="q_terms" required minlength="20" maxlength="3000" placeholder="Usage rights, approval steps, exclusivity, payment timing">${esc(q.brandTerms)}</textarea>
+      <p class="small muted" style="margin-top:6px">If anything here conflicts with the QuestCrush Terms, the QuestCrush Terms apply.</p></div>
+    <button class="btn" type="submit">${q.title ? "Save quest" : "Publish quest"}</button><div class="msg" id="qm"></div></form>`;
+}
+function readQuestForm() {
+  const v = id => (document.getElementById(id)?.value || "").trim();
+  const data = {
+    title: v("q_title"), product: v("q_product"), details: v("q_details"), sampleUrl: v("q_sample"), brandTerms: v("q_terms"),
+    platforms: [...document.querySelectorAll('input[name="qplat"]:checked')].map(i => i.value),
+    niches: [...document.querySelectorAll('input[name="qniche"]:checked')].map(i => i.value),
+    startDate: v("q_start"), endDate: v("q_end"), budget: Math.max(0, Number(v("q_budget")) || 0), updatedAt: serverTimestamp()
+  };
+  if (!safeUrl(data.sampleUrl)) throw new Error("The sample content link must start with https://");
+  if (!data.platforms.length) throw new Error("Pick at least one platform.");
+  if (data.endDate < data.startDate) throw new Error("The end date must be after the start date.");
+  return data;
+}
+function newQuest() {
+  if (profile.role !== "brand") { location.hash = "#/quests"; return; }
+  $view.innerHTML = `${verifyBanner()}<h1 style="font-size:40px">New quest</h1><p class="muted">Creators see everything below before they join.</p>${questForm()}`; wireVerify();
+  document.getElementById("qf").onsubmit = async e => {
+    e.preventDefault();
+    try {
+      if (!auth.currentUser.emailVerified) throw new Error("Verify your email before publishing a quest.");
+      const data = { ...readQuestForm(), brandId: me.uid, brandName: profile.name, closed: false, createdAt: serverTimestamp() };
+      setMsg("qm", "Publishing…");
+      const ref = await addDoc(collection(db, "quests"), data);
+      location.hash = "#/q/" + ref.id;
+    } catch (err) { setMsg("qm", err.message && !err.code ? err.message : nice(err), true); }
+  };
+}
+
+async function questPage(id) {
+  $view.innerHTML = `<p class="muted">Loading…</p>`;
+  const s = await getDoc(doc(db, "quests", id));
+  if (!s.exists()) { $view.innerHTML = `<p class="muted">Quest not found. <a class="link" href="#/quests">Back to quests</a></p>`; return; }
+  const q = { id, ...s.data() };
+  const owner = q.brandId === me.uid;
+  const info = `
+    <div class="row" style="justify-content:space-between"><h1 style="font-size:38px">${esc(q.title)}</h1>${statusChip(q)}</div>
+    <p class="muted" style="margin-top:4px">By <a class="link" href="#/u/${q.brandId}">${esc(q.brandName)}</a> · ${esc(q.startDate)} to ${esc(q.endDate)}${q.budget ? ` · budget USD ${Number(q.budget).toLocaleString()}` : ""}</p>
+    <div style="margin-top:8px">${(q.platforms || []).map(k => `<span class="chip">${esc((PLATFORMS.find(p => p[0] === k) || [, k])[1])}</span>`).join("")}${(q.niches || []).map(n => `<span class="chip yellow">${esc(n)}</span>`).join("")}</div>
+    <div class="card pad" style="margin-top:18px"><h3>About the product</h3><p style="margin-top:6px;white-space:pre-wrap">${esc(q.product)}</p></div>
+    <div class="card pad" style="margin-top:14px"><h3>Quest details</h3><p style="margin-top:6px;white-space:pre-wrap">${esc(q.details)}</p>
+      ${safeUrl(q.sampleUrl) ? `<p style="margin-top:10px"><a class="link" href="${esc(q.sampleUrl)}" target="_blank" rel="noopener nofollow">See sample content</a></p>` : ""}</div>
+    <details class="card pad" style="margin-top:14px"><summary><b>${esc(q.brandName)}'s quest terms</b></summary><p class="small" style="margin-top:8px;white-space:pre-wrap">${esc(q.brandTerms)}</p>
+      <p class="small muted" style="margin-top:8px">Where these conflict with the QuestCrush Terms, the QuestCrush Terms apply.</p></details>`;
+  if (owner) return questOwnerView(q, info);
+  if (profile.role !== "creator") { $view.innerHTML = `<div style="max-width:760px">${info}</div>`; return; }
+  let entry = null;
+  try { const e = await getDoc(doc(db, "quests", id, "entries", me.uid)); entry = e.exists() ? e.data() : null; } catch {}
+  const live = questStatus(q) === "Live" || questStatus(q) === "Upcoming";
+  const chatId = [me.uid, q.brandId].sort().join("_");
+  $view.innerHTML = `<div style="max-width:760px">${verifyBanner()}${info}
+    <div class="card pad" style="margin-top:18px;background:${entry ? "#fff" : "var(--yellow)"}" id="jq"></div></div>`;
+  wireVerify();
+  const box = document.getElementById("jq");
+  if (!entry) {
+    if (!live) { box.innerHTML = `<h3>This quest has ${questStatus(q).toLowerCase()}.</h3>`; return; }
+    box.innerHTML = `<h3>Join this quest</h3>
+      <label style="display:flex;gap:10px;align-items:flex-start;margin-top:10px;cursor:pointer"><input type="checkbox" id="jt" style="width:auto;margin-top:3px"><span class="small">I've read ${esc(q.brandName)}'s quest terms and agree to them. Where they conflict with the QuestCrush Terms, the QuestCrush Terms apply.</span></label>
+      <p class="small" style="margin-top:8px">Joining opens a chat with ${esc(q.brandName)} so you can ask questions before you post.</p>
+      <button class="btn" id="jb" style="margin-top:12px">Join quest</button><div class="msg" id="jm"></div>`;
+    document.getElementById("jb").onclick = async () => {
+      if (!document.getElementById("jt").checked) { setMsg("jm", "Tick the box to accept the quest terms.", true); return; }
+      if (!auth.currentUser.emailVerified) { setMsg("jm", "Verify your email first.", true); return; }
+      try {
+        setMsg("jm", "Joining…");
+        let hasChat = false;
+        try { hasChat = (await getDoc(doc(db, "matches", chatId))).exists(); } catch { hasChat = false; }
+        const b = writeBatch(db);
+        b.set(doc(db, "quests", id, "entries", me.uid), { creatorId: me.uid, creatorName: profile.name, brandId: q.brandId, joinedAt: serverTimestamp(), termsAccepted: true, impressions: 0, views2s: 0, engagements: 0, postUrl: "", proofUrl: "", platform: "" });
+        if (!hasChat) {
+          const users = [me.uid, q.brandId].sort();
+          b.set(doc(db, "matches", chatId), { users, via: "quest", questId: id, questTitle: q.title, names: { [me.uid]: profile.name, [q.brandId]: q.brandName }, roles: { [me.uid]: "creator", [q.brandId]: "brand" },
+            photos: { [me.uid]: profile.photo || "", [q.brandId]: "" }, partnered: {}, createdAt: serverTimestamp(), lastAt: serverTimestamp(), lastText: `Joined the quest "${q.title.slice(0, 60)}"` });
+        }
+        await b.commit();
+        questPage(id);
+      } catch (err) { setMsg("jm", nice(err), true); }
+    };
+    return;
+  }
+  box.innerHTML = `<div class="row" style="justify-content:space-between"><h3>You're in. Report your results</h3><a class="btn small white" href="#/chat/${chatId}">Message ${esc(q.brandName)}</a></div>
+    <p class="small muted" style="margin-top:6px">Copy the numbers from the platform's own analytics and add a screenshot link so the brand can check them. Update them any time until the quest ends.</p>
+    <form id="ef" class="stack" style="margin-top:12px">
+      <div class="two"><div><label for="e_post">Link to your post</label><input id="e_post" type="url" maxlength="300" value="${esc(entry.postUrl)}" placeholder="https://…"></div>
+        <div><label for="e_plat">Platform</label><select id="e_plat">${(q.platforms || []).map(k => `<option value="${k}"${entry.platform === k ? " selected" : ""}>${esc((PLATFORMS.find(p => p[0] === k) || [, k])[1])}</option>`).join("")}</select></div></div>
+      <div class="two"><div><label for="e_imp">Impressions</label><input id="e_imp" type="number" min="0" value="${entry.impressions || ""}"></div>
+        <div><label for="e_v2">2-second video views</label><input id="e_v2" type="number" min="0" value="${entry.views2s || ""}"></div></div>
+      <div class="two"><div><label for="e_eng">Engagements (likes, comments, shares, saves)</label><input id="e_eng" type="number" min="0" value="${entry.engagements || ""}"></div>
+        <div><label for="e_proof">Screenshot link (analytics)</label><input id="e_proof" type="url" maxlength="300" value="${esc(entry.proofUrl)}" placeholder="https://…"></div></div>
+      <button class="btn" type="submit">Save results</button><div class="msg" id="em"></div></form>
+    <div style="margin-top:16px">${rippleSvg(entry.impressions, entry.views2s, entry.engagements, 220)}${rippleLegend(entry.impressions || 0, entry.views2s || 0, entry.engagements || 0)}</div>`;
+  document.getElementById("ef").onsubmit = async e => {
+    e.preventDefault();
+    const n = x => Math.max(0, Math.min(1e11, Math.round(Number(document.getElementById(x).value) || 0)));
+    const d = { postUrl: document.getElementById("e_post").value.trim(), proofUrl: document.getElementById("e_proof").value.trim(), platform: document.getElementById("e_plat").value,
+      impressions: n("e_imp"), views2s: n("e_v2"), engagements: n("e_eng"), updatedAt: serverTimestamp() };
+    if (d.postUrl && !safeUrl(d.postUrl)) return setMsg("em", "The post link must start with https://", true);
+    if (d.proofUrl && !safeUrl(d.proofUrl)) return setMsg("em", "The screenshot link must start with https://", true);
+    if (d.views2s > d.impressions || d.engagements > d.impressions) return setMsg("em", "Views and engagements can't be higher than impressions.", true);
+    try { await updateDoc(doc(db, "quests", id, "entries", me.uid), d); questPage(id); } catch (err) { setMsg("em", nice(err), true); }
+  };
+}
+
+async function questOwnerView(q, info) {
+  let es = [];
+  try { const s = await getDocs(collection(db, "quests", q.id, "entries")); es = s.docs.map(d => ({ id: d.id, ...d.data() })); } catch {}
+  const t = sumEntries(es);
+  es.sort((a, b) => (+b.impressions || 0) - (+a.impressions || 0));
+  const pct = (a, b) => b ? (a / b * 100).toFixed(1) + "%" : "–";
+  $view.innerHTML = `<div style="max-width:900px">
+    <div class="card pad" style="margin-bottom:22px">
+      <div class="row" style="justify-content:space-between"><h2 class="display" style="font-size:28px">Ripple report</h2><span class="chip">${es.length} creator${es.length === 1 ? "" : "s"} joined</span></div>
+      <div style="display:grid;grid-template-columns:minmax(220px,320px) 1fr;gap:24px;align-items:center;margin-top:12px" class="pp">
+        <div>${rippleSvg(t.imp, t.v2, t.eng, 300)}${rippleLegend(t.imp, t.v2, t.eng)}</div>
+        <div class="stack" style="margin-top:0">
+          <div><p class="small muted">Impressions (top of funnel)</p><p class="display" style="font-size:30px">${fmtNum(t.imp)}</p></div>
+          <div><p class="small muted">2-second video views · hook rate</p><p class="display" style="font-size:30px">${fmtNum(t.v2)} <span class="small muted">${pct(t.v2, t.imp)}</span></p></div>
+          <div><p class="small muted">Engagements · engagement rate</p><p class="display" style="font-size:30px">${fmtNum(t.eng)} <span class="small muted">${pct(t.eng, t.imp)}</span></p></div>
+          <p class="small muted">Reported by creators. Open each screenshot link to check. <a class="link" href="#/about">How to read this</a></p>
+        </div></div>
+      <div style="overflow-x:auto;margin-top:18px"><table class="tbl"><thead><tr><th>Creator</th><th>Post</th><th>Impressions</th><th>2-sec views</th><th>Engagements</th><th>Eng. rate</th><th>Proof</th><th></th></tr></thead><tbody>
+        ${es.map(e => `<tr><td><a class="link" href="#/u/${e.id}">${esc(e.creatorName || "Creator")}</a></td>
+          <td>${safeUrl(e.postUrl) ? `<a class="link" href="${esc(e.postUrl)}" target="_blank" rel="noopener nofollow">${esc((PLATFORMS.find(p => p[0] === e.platform) || [, "Post"])[1])}</a>` : `<span class="muted">Not posted</span>`}</td>
+          <td>${fmtNum(e.impressions)}</td><td>${fmtNum(e.views2s)}</td><td>${fmtNum(e.engagements)}</td><td>${pct(+e.engagements || 0, +e.impressions || 0)}</td>
+          <td>${safeUrl(e.proofUrl) ? `<a class="link" href="${esc(e.proofUrl)}" target="_blank" rel="noopener nofollow">View</a>` : `<span class="muted">–</span>`}</td>
+          <td><a class="link small" href="#/chat/${[me.uid, e.id].sort().join("_")}">Message</a></td></tr>`).join("") || `<tr><td colspan="8" class="muted">No creators yet. Share the quest link: ${esc(location.origin)}/#/q/${q.id}</td></tr>`}
+      </tbody></table></div>
+    </div>
+    ${info}
+    <div class="row" style="margin-top:18px"><button class="btn white" id="qe">Edit quest</button><button class="btn white" id="qc">${q.closed ? "Reopen quest" : "Close quest"}</button><div class="msg" id="qcm"></div></div>
+    <div id="qedit"></div></div>
+    <style>.tbl{border-collapse:collapse;width:100%;font-size:14px}.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}.tbl th{font-size:12px;color:var(--muted);font-weight:700}.dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--navy);vertical-align:-1px;margin-right:2px}@media (max-width:700px){ .pp{ grid-template-columns:1fr !important; } }</style>`;
+  document.getElementById("qc").onclick = async () => { try { await updateDoc(doc(db, "quests", q.id), { closed: !q.closed, updatedAt: serverTimestamp() }); questPage(q.id); } catch (err) { setMsg("qcm", nice(err), true); } };
+  document.getElementById("qe").onclick = () => {
+    document.getElementById("qedit").innerHTML = questForm(q);
+    document.getElementById("qf").scrollIntoView({ behavior: "smooth" });
+    document.getElementById("qf").onsubmit = async e => {
+      e.preventDefault();
+      try { await updateDoc(doc(db, "quests", q.id), readQuestForm()); questPage(q.id); }
+      catch (err) { setMsg("qm", err.message && !err.code ? err.message : nice(err), true); }
+    };
+  };
+}
+
 // ---------- router ----------
-const PUBLIC = ["", "how", "terms", "privacy", "login", "signup", "reset"];
+const PUBLIC = ["", "how", "about", "terms", "privacy", "login", "signup", "reset"];
 async function route() {
   stopLive(); closeModal();
   const [, r = "", arg] = location.hash.split("/");
   renderNav();
   try {
     if (r === "how") return howPage();
+    if (r === "about") return aboutPage();
     if (r === "terms" || r === "privacy") return legalPage(r);
     if (!me) {
       if (r === "signup") return signupPage(arg);
@@ -880,6 +1170,7 @@ async function route() {
       return landing();
     }
     if (!profile) return onboarding();
+    if (profile.termsVersion !== TERMS_VERSION) return termsGate();
     if (["", "login", "signup", "reset", "onboarding"].includes(r)) { location.hash = "#/discover"; return; }
     if (r === "discover") return await discover();
     if (r === "browse") return await browse();
@@ -887,7 +1178,10 @@ async function route() {
     if (r === "chat" && arg) return await chatPage(arg);
     if (r === "u" && arg) return await profilePage(arg);
     if (r === "me") return await editProfile();
-    if (r === "quests") return await questsPage();
+    if (r === "rewards") return await questsPage();
+    if (r === "quests") return await questList();
+    if (r === "qnew") return newQuest();
+    if (r === "q" && arg) return await questPage(arg);
     location.hash = "#/discover";
   } catch (e) {
     $view.innerHTML = `<p class="msg err">Something went wrong: ${esc(nice(e))}</p>`;
