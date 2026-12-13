@@ -403,7 +403,7 @@ function profileForm(p, role, isNew) {
     <form id="pf" class="stack" style="max-width:720px;margin-top:22px">
       <div class="two">
         <div><label>${brand ? "Brand name" : "Name"}</label><input id="p_name" value="${esc(p.name)}" required maxlength="60"></div>
-        <div><label>${brand ? "Website" : "Main handle"}</label><input id="p_handle" value="${esc(p.handle)}" maxlength="80" placeholder="${brand ? "https://yourbrand.com" : "@yourhandle"}"></div>
+        <div><label>${brand ? "Website (required)" : "Main handle"}</label><input id="p_handle" value="${esc(p.handle)}" maxlength="120" placeholder="${brand ? "https://yourbrand.com" : "@yourhandle"}"${brand ? " required" : ""}></div>
       </div>
       <div class="two">
         <div><label for="p_cc">Country</label><select id="p_cc" required><option value="">Select your country</option>${COUNTRIES.map(([c, n, d]) => `<option value="${c}" data-dial="${d}"${(countryCode(p) || (isNew ? guessCountry() : "")) === c ? " selected" : ""}>${n}</option>`).join("")}</select></div>
@@ -423,7 +423,7 @@ function profileForm(p, role, isNew) {
         <div>${NICHES.map(n => `<label class="chip" style="cursor:pointer;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="niche" value="${n}" style="width:auto"${(p.niches || []).includes(n) ? " checked" : ""}> ${n}</label>`).join("")}</div>
       </div>
       <div><label>${brand ? "Platforms you want content on, plus your own accounts" : "Link your platforms"}</label>
-        <p class="small muted" style="margin-bottom:10px">${brand ? "Tick the platforms you want creators on. Add your handles so creators can check you out." : "Add every account you post on. Each linked platform and its followers raise your profile score. Follower counts are self-reported for now; brands can open each link to check."}</p>
+        <p class="small muted" style="margin-bottom:10px">${brand ? "Tick the platforms you want creators on. Add your handles so creators can check you out." : "Link at least one platform (required). Add every account you post on. Each linked platform and its followers raise your profile score. Follower counts are self-reported for now; brands can open each link to check."}</p>
         <div class="stack" style="margin-top:0">${PLATFORMS.map(([k, l]) => `
           <div class="row" style="gap:8px;flex-wrap:nowrap">
             <label class="chip" style="margin:0;min-width:116px;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" name="plat" value="${k}" style="width:auto"${plat[k] ? " checked" : ""}> ${l}</label>
@@ -442,6 +442,11 @@ function profileForm(p, role, isNew) {
       <div class="msg" id="pm"></div>
     </form>`;
 }
+const normUrl = u => { u = String(u || "").trim(); if (!u) return ""; if (!/^https?:\/\//i.test(u)) u = "https://" + u; return u.replace(/^http:\/\//i, "https://"); };
+function checkProfile(d) {
+  if (d.role === "brand" && !/^https:\/\/[^\s/]+\.[^\s]{2,}/i.test(d.handle || "")) throw new Error("Add your brand's website, like https://yourbrand.com");
+  if (d.role === "creator" && !(d.platforms || []).some(x => x.handle)) throw new Error("Link at least one social platform with your handle.");
+}
 function readProfileForm(role) {
   const v = id => (document.getElementById(id)?.value || "").trim();
   const niches = [...document.querySelectorAll('input[name="niche"]:checked')].map(i => i.value);
@@ -450,7 +455,7 @@ function readProfileForm(role) {
     .map(k => ({ p: k, handle: cleanHandle(v("h_" + k)), followers: Math.max(0, Math.min(1e9, Number(v("f_" + k)) || 0)) }));
   const brand = role === "brand";
   return {
-    role, name: v("p_name"), handle: v("p_handle"), photo: v("p_photo"), bio: v("p_bio"),
+    role, name: v("p_name"), handle: brand ? normUrl(v("p_handle")) : v("p_handle"), photo: v("p_photo"), bio: v("p_bio"),
     category: brand ? v("p_cat") : "", countryCode: v("p_cc"), country: countryName(v("p_cc")),
     niches, platforms,
     priceMin: Number(v("p_min")) || 0, priceMax: Number(v("p_max")) || 0,
@@ -517,12 +522,13 @@ function onboarding() {
       const contact = readContact();
       if (!document.getElementById("p_terms").checked) throw new Error("Please accept the QuestCrush Terms.");
       const data = { ...readProfileForm(role), createdAt: serverTimestamp(), termsVersion: TERMS_VERSION, termsAcceptedAt: serverTimestamp() };
+      checkProfile(data);
       const ref = pendingRef();
       if (ref && ref !== me.uid) data.referredBy = ref;
       await setDoc(doc(db, "users", me.uid), data);
       await saveContact(contact);
       profile = data; renderNav(); location.hash = "#/rewards";
-    } catch (err) { setMsg("pm", nice(err), true); }
+    } catch (err) { setMsg("pm", err.code ? nice(err) : err.message, true); }
   };
 }
 async function editProfile() {
@@ -533,8 +539,8 @@ async function editProfile() {
   $view.innerHTML = viewers + profileForm({ ...profile, _phone: local }, profile.role, false) + `<p class="small" style="margin-top:20px"><a class="link" href="#/u/${me.uid}">See your public profile</a></p>`; wireVerify(); wireScorePreview(profile.role); wireContact(); wirePhoto();
   document.getElementById("pf").onsubmit = async e => {
     e.preventDefault(); setMsg("pm", "Saving…");
-    try { const c = readContact(); const data = readProfileForm(profile.role); await updateDoc(doc(db, "users", me.uid), data); await saveContact(c); profile = { ...profile, ...data }; setMsg("pm", "Saved."); }
-    catch (err) { setMsg("pm", nice(err), true); }
+    try { const c = readContact(); const data = readProfileForm(profile.role); checkProfile(data); await updateDoc(doc(db, "users", me.uid), data); await saveContact(c); profile = { ...profile, ...data }; setMsg("pm", "Saved."); }
+    catch (err) { setMsg("pm", err.code ? nice(err) : err.message, true); }
   };
 }
 
@@ -919,6 +925,26 @@ const TERMS_VERSION = "2026-12-13";
 const termsBox = () => `<label class="card pad" style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;box-shadow:none">
   <input type="checkbox" id="p_terms" required style="width:auto;margin-top:3px">
   <span class="small">I agree to the QuestCrush <a class="link" href="#/terms" target="_blank">Terms</a> and <a class="link" href="#/privacy" target="_blank">Privacy</a> notes. Where a brand's quest terms conflict with the QuestCrush Terms, the QuestCrush Terms apply.</span></label>`;
+function brandVerifyPage() {
+  $view.innerHTML = `<div class="auth stack">
+    <span class="badge">Step 2 of 2</span>
+    <h1 style="font-size:36px">Verify your brand email</h1>
+    <p class="muted">We sent a verification link to <b>${esc(me.email)}</b>. Brands must verify before they can browse creators, crush, message or post quests. This keeps fake brands off QuestCrush.</p>
+    <ol class="small" style="padding-left:18px;line-height:1.8">
+      <li>Open the email from QuestCrush (check spam and promotions).</li>
+      <li>Click the verification link.</li>
+      <li>Come back here and press "I've verified".</li>
+    </ol>
+    <p class="small muted">Tip: use an email on your brand's own domain so creators can trust you.</p>
+    <div class="row"><button class="btn" id="bv1">I've verified</button><button class="btn white" id="bv2">Resend email</button><a class="link small" href="#/me">Edit profile meanwhile</a></div>
+    <div class="msg" id="bvm"></div></div>`;
+  document.getElementById("bv1").onclick = async () => {
+    await me.reload(); await me.getIdToken(true);
+    if (auth.currentUser.emailVerified) { me = auth.currentUser; await creditReferrer(); await loadBonus(); route(); }
+    else setMsg("bvm", "Not verified yet. Open the link in the email first.", true);
+  };
+  document.getElementById("bv2").onclick = async () => { try { await sendEmailVerification(me, { url: location.origin + "/" }); setMsg("bvm", "Sent. Check your inbox."); } catch (e) { setMsg("bvm", nice(e), true); } };
+}
 function termsGate() {
   $view.innerHTML = `<div class="auth stack"><h1 style="font-size:36px">Updated terms</h1>
     <p class="muted">Before you continue, please accept the QuestCrush Terms. They now cover brand quests, and they take priority over any brand's own quest terms.</p>
@@ -1512,6 +1538,7 @@ async function route() {
     }
     if (!profile) return onboarding();
     if (profile.termsVersion !== TERMS_VERSION) return termsGate();
+    if (profile.role === "brand" && !me.emailVerified && !["me", "u"].includes(r)) return brandVerifyPage();
     if (["", "login", "signup", "reset", "onboarding"].includes(r)) { let next = ""; try { next = sessionStorage.getItem("qc-next") || ""; sessionStorage.removeItem("qc-next"); } catch {} location.hash = next || "#/discover"; return; }
     if (r === "discover") return await discover();
     if (r === "browse") return await browse();
