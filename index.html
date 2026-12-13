@@ -1009,6 +1009,7 @@ function aboutPage() {
 
     <h2 class="display" style="font-size:32px;margin-top:20px">Boosting rights and the leaderboard</h2>
     <p class="muted">The best creator posts deserve media behind them. A brand can offer a creator a tip for boosting rights, or a creator can name a fee to enable boosting. Each boost carries a fixed USD ${BOOST_FEE} handling fee on top of the tip. The ripple report then splits organic impact from media-backed impact, so brands see what the creator earned on their own and what the media added.</p>
+    <p class="muted">Brands and guilds are ranked too, by deals made and quests created, so the most active brands and the guilds that land the most work rise to the top.</p>
     <p class="muted">Media spend behind a creator's posts feeds the public creator leaderboard, by platform. Brands only boost content that followed the brief and performed, so a high rank means brands trust that creator with their money.</p>
     <h2 class="display" style="font-size:32px;margin-top:20px">The creator economy is gig work</h2>
     <p class="muted">Millions of people now earn from content the way others earn from rides or deliveries: project by project, platform by platform, with no employer and no guaranteed pay. Most creators are small. Each one has a loyal cohort, but alone they're hard for a brand to find, and their income swings from month to month.</p>
@@ -1472,6 +1473,40 @@ async function boostCreatorPanel(q, entry) {
   });
 }
 
+const rankTabs = on => `<div class="row" style="gap:8px;margin-bottom:14px">${[["creators", "Creators"], ["brands", "Brands"], ["guilds", "Guilds"]].map(([k, l]) => `<a class="btn small ${k === on ? "" : "white"}" href="#/leaderboard${k === "creators" ? "" : "/" + k}">${l}</a>`).join("")}</div>`;
+// Brand and guild rankings: deals made (confirmed partnerships + boosted posts), then quests created
+async function rankingsPage(kind) {
+  $view.innerHTML = `<p class="muted">Loading…</p>`;
+  const get = async q => { try { return (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() })); } catch { return []; } };
+  const [quests, parts, spend] = await Promise.all([get(query(collection(db, "quests"), limit(1000))), get(query(collection(db, "partnerships"), limit(2000))), get(query(collection(db, "spend"), limit(2000)))]);
+  let rows = [];
+  if (kind === "brands") {
+    const brands = await get(query(collection(db, "users"), where("role", "==", "brand"), limit(500)));
+    rows = brands.filter(b => b.name).map(b => {
+      const q = quests.filter(x => x.brandId === b.id).length;
+      const p = parts.filter(x => (x.users || []).includes(b.id)).length;
+      const bo = spend.filter(x => x.brandId === b.id).length;
+      return { id: b.id, name: b.name, link: "#/u/" + b.id, quests: q, deals: p + bo, partnerships: p, boosts: bo };
+    });
+  } else {
+    const [guilds, creators] = await Promise.all([get(query(collection(db, "guilds"), limit(300))), get(query(collection(db, "users"), where("role", "==", "creator"), limit(1000)))]);
+    rows = guilds.map(g => {
+      const members = new Set(creators.filter(c => c.guildId === g.id).map(c => c.id));
+      const q = quests.filter(x => x.guildId === g.id).length;
+      const p = parts.filter(x => (x.users || []).some(u => members.has(u))).length;
+      const bo = spend.filter(x => members.has(x.creatorId)).length;
+      return { id: g.id, name: g.name, link: "#/g/" + g.id, quests: q, deals: p + bo, partnerships: p, boosts: bo, members: members.size };
+    });
+  }
+  rows = rows.filter(r => r.deals || r.quests).sort((a, b) => b.deals - a.deals || b.quests - a.quests);
+  const brands = kind === "brands";
+  $view.innerHTML = `<div style="max-width:860px">${rankTabs(kind)}<h1 style="font-size:40px">${brands ? "Brand rankings" : "Guild rankings"}</h1>
+    <p class="muted" style="margin-top:6px">${brands ? "Ranked by deals made (partnerships both sides confirmed, plus posts boosted with boosting rights), then by quests created." : "Ranked by deals made by guild members (confirmed partnerships plus boosted posts), then by quests brands pitched to the guild."}</p>
+    <div class="card pad" style="margin-top:16px;overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th>${brands ? "Brand" : "Guild"}</th><th>Deals made</th><th>Partnerships</th><th>Boosted posts</th><th>${brands ? "Quests created" : "Guild quests"}</th>${brands ? "" : "<th>Members</th>"}</tr></thead><tbody>
+      ${rows.map((r, i) => `<tr><td><b>${i + 1}</b></td><td><a class="link" href="${r.link}">${esc(r.name)}</a></td><td><b>${r.deals}</b></td><td>${r.partnerships}</td><td>${r.boosts}</td><td>${r.quests}</td>${brands ? "" : `<td>${r.members}</td>`}</tr>`).join("") || `<tr><td colspan="7" class="muted">No ${brands ? "brands" : "guilds"} ranked yet. Rankings appear after the first quests and deals.</td></tr>`}
+    </tbody></table></div></div>
+    <style>.tbl{border-collapse:collapse;width:100%;font-size:14px}.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}.tbl th{font-size:12px;color:var(--muted);font-weight:700}</style>`;
+}
 // Platform-wide creator leaderboard by media spend behind their posts
 async function leaderboardPage() {
   $view.innerHTML = `<p class="muted">Loading…</p>`;
@@ -1482,7 +1517,7 @@ async function leaderboardPage() {
     c.total += +r.mediaSpend || 0; c.posts += 1; c.brands.add(r.brandId); c.plat[r.platform] = (c.plat[r.platform] || 0) + (+r.mediaSpend || 0); });
   const list = Object.values(by).filter(c => c.total > 0).sort((a, b) => b.total - a.total);
   const platTotals = {}; rows.forEach(r => platTotals[r.platform] = (platTotals[r.platform] || 0) + (+r.mediaSpend || 0));
-  $view.innerHTML = `<div style="max-width:860px"><h1 style="font-size:40px">Creator leaderboard</h1>
+  $view.innerHTML = `<div style="max-width:860px">${rankTabs("creators")}<h1 style="font-size:40px">Creator leaderboard</h1>
     <p class="muted" style="margin-top:6px">Ranked by the media spend brands put behind each creator's posts. Brands only boost content that followed the brief and performed, so this is the clearest signal of a creator brands trust.</p>
     <div style="margin-top:12px">${Object.entries(platTotals).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="chip">${esc(platName(k))} · USD ${Math.round(v).toLocaleString()}</span>`).join("")}</div>
     <div class="card pad" style="margin-top:16px;overflow-x:auto"><table class="tbl"><thead><tr><th>#</th><th>Creator</th><th>Media spend</th><th>Boosted posts</th><th>Brands</th><th>By platform</th></tr></thead><tbody>
@@ -1550,7 +1585,7 @@ async function route() {
     if (r === "quests") return await questList();
     if (r === "qnew") return await newQuest(arg);
     if (r === "guilds") return await guildsPage();
-    if (r === "leaderboard") return await leaderboardPage();
+    if (r === "leaderboard") return arg === "brands" || arg === "guilds" ? await rankingsPage(arg) : await leaderboardPage();
     if (r === "g" && arg) return await guildPage(arg);
     if (r === "q" && arg) return await questPage(arg);
     location.hash = "#/discover";
