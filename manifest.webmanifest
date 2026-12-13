@@ -1,0 +1,18 @@
+{
+  "name": "QuestCrush",
+  "short_name": "QuestCrush",
+  "description": "Brands and creators who pick each other.",
+  "id": "/",
+  "start_url": "/?source=app#/discover",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1B1464",
+  "categories": ["business", "social"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
