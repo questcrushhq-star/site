@@ -1983,42 +1983,42 @@ function demoRng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1
 function buildDemo(days) {
   const R = demoRng(20261219);
   const cohorts = ["Foodies", "Date night", "Families", "Office lunch", "Students", "Budget eats", "Fitness"];
-  const first = ["luna", "kai", "mika", "jo", "ria", "ben", "tala", "nico", "ana", "leo", "sam", "ivy", "max", "zoe", "eli", "jae", "noa", "rex", "uma", "teo", "pia", "gus", "ola", "vic"];
+  const first = ["luna", "kai", "mika", "jo", "ria", "ben", "tala", "nico", "ana", "leo", "sam", "ivy", "max", "zoe"];
   const tail = [".eats", ".foodtrip", "_daily", ".finds", "cravings", ".bites", "_reviews", ".kain"];
   const products = [["Signature Noms Burger", 395], ["Crispy Chicken Sando", 345], ["Truffle Fries", 225], ["Family Feast Bundle", 1490], ["Ube Milkshake", 185], ["Smash Burger Double", 465], ["Date Night Set for 2", 1190], ["Kids Meal", 255]];
   const creators = first.map((f, i) => {
     const plats = DEMO_PLATFORMS.filter((p, j) => j === i % 4 || R() < 0.35).map(p => p[0]);
     const cs = cohorts.filter(() => R() < 0.3); if (!cs.length) cs.push(cohorts[i % cohorts.length]);
-    const pull = Math.pow(R(), 2.2) * 9 + 0.3;
+    const pull = Math.pow(R(), 1.8) * 4 + 0.4;
     return { handle: "@" + f + tail[i % tail.length], plats, cohorts: cs, pull, live: R() < 0.25 };
   });
   const rows = [];
   for (let d = 0; d < days * 2; d++) {
     const date = new Date(Date.UTC(2026, 11, 18) - (days * 2 - 1 - d) * 864e5);
-    const promo = [11, 12, 25].includes(date.getUTCDate()) || (date.getUTCMonth() === 11 && date.getUTCDate() >= 12) ? 1.8 : 1;
-    const growth = d >= days ? 1.18 : 1;
+    const dow = date.getUTCDay(); const promo = (dow === 5 || dow === 6 ? 1.5 : dow === 0 ? 1.35 : 1) * ([15, 30].includes(date.getUTCDate()) ? 1.25 : 1) * (date.getUTCMonth() === 11 && date.getUTCDate() >= 10 ? 1.2 : 1);
+    const growth = d >= days ? 1.03 : 1;
     creators.forEach((c, ci) => c.plats.forEach(p => {
-      if (R() > 0.45) return;
-      const imp = Math.round(c.pull * (4000 + R() * 9000) * promo * growth * (p === "tiktok" ? 1.4 : p === "youtube" ? 0.6 : 1));
-      const boosted = R() < 0.22;
+      if (R() > 0.13) return;
+      const imp = Math.round(c.pull * (2500 + R() * 7000) * growth * (p === "tiktok" ? 1.5 : p === "youtube" ? 0.5 : 1));
+      const boosted = R() < 0.18;
       const paidImp = boosted ? Math.round(imp * (0.6 + R())) : 0;
       const allImp = imp + paidImp;
-      const views = Math.round(allImp * (0.28 + R() * 0.22));
-      const eng = Math.round(views * (0.03 + R() * 0.06));
-      const clicks = Math.round(views * (0.008 + R() * 0.012));
-      const orders = Math.round(clicks * (0.04 + R() * 0.05));
+      const views = Math.round(allImp * (0.3 + R() * 0.2));
+      const eng = Math.round(views * (0.025 + R() * 0.045));
+      const clicks = Math.round(views * (0.004 + R() * 0.006));
+      const orders = Math.round(clicks * (0.05 + R() * 0.07) * promo);
       const prod = products[Math.floor(Math.pow(R(), 1.6) * products.length)];
-      const items = orders + (R() < 0.2 ? Math.round(orders * 0.3) : 0);
-      rows.push({ d, date: date.toISOString().slice(0, 10), creator: c.handle, platform: p, source: c.live && R() < 0.3 ? "Creator vlogs" : "Creator posts", imp: allImp, paidImp, views, eng, clicks, orders, items, revenue: items * prod[1], spend: boosted ? Math.round(paidImp / 1000 * (90 + R() * 60)) : 0, product: prod[0], price: prod[1] });
+      const items = Math.round(orders * (1.2 + R() * 0.6));
+      rows.push({ d, date: date.toISOString().slice(0, 10), creator: c.handle, platform: p, source: c.live && R() < 0.3 ? "Creator vlogs" : "Creator posts", imp: allImp, paidImp, views, eng, clicks, orders, items, revenue: items * prod[1], spend: boosted ? Math.round(paidImp / 1000 * (60 + R() * 50)) : 0, product: prod[0], price: prod[1] });
     }));
     DEMO_PLATFORMS.forEach(([p]) => {
-      const imp = Math.round((15000 + R() * 25000) * promo * growth * (p === "facebook" ? 0.7 : 1));
-      const views = Math.round(imp * 0.3), eng = Math.round(views * 0.035), clicks = Math.round(views * 0.01), orders = Math.round(clicks * 0.05);
+      const imp = Math.round((1500 + R() * 3500) * growth * (p === "facebook" ? 1.3 : p === "youtube" ? 0.3 : 1));
+      const views = Math.round(imp * 0.32), eng = Math.round(views * 0.03), clicks = Math.round(views * 0.012), orders = Math.round(clicks * 0.08 * promo);
       const prod = products[Math.floor(R() * 4)];
-      rows.push({ d, date: date.toISOString().slice(0, 10), creator: "@noms.ph", platform: p, source: "Brand posts", imp, paidImp: 0, views, eng, clicks, orders, items: orders, revenue: orders * prod[1], spend: 0, product: prod[0], price: prod[1] });
-      const storeOrders = Math.round((6 + R() * 10) * promo * growth);
+      const bItems = Math.round(orders * (1.2 + R() * 0.6)); rows.push({ d, date: date.toISOString().slice(0, 10), creator: "@noms.ph", platform: p, source: "Brand posts", imp, paidImp: 0, views, eng, clicks, orders, items: bItems, revenue: bItems * prod[1], spend: 0, product: prod[0], price: prod[1] });
+      const storeOrders = Math.round((1 + R() * 3) * promo * growth * (p === "youtube" ? 0.2 : 1));
       const sp = products[Math.floor(R() * products.length)];
-      rows.push({ d, date: date.toISOString().slice(0, 10), creator: "", platform: p, source: "Delivery apps and Maps", imp: 0, paidImp: 0, views: 0, eng: 0, clicks: Math.round(storeOrders * 22), orders: storeOrders, items: storeOrders, revenue: storeOrders * sp[1], spend: 0, product: sp[0], price: sp[1] });
+      const sItems = Math.round(storeOrders * (1.2 + R() * 0.6)); rows.push({ d, date: date.toISOString().slice(0, 10), creator: "", platform: p, source: "Delivery apps and Maps", imp: 0, paidImp: 0, views: 0, eng: 0, clicks: Math.round(storeOrders * 14), orders: storeOrders, items: sItems, revenue: sItems * sp[1], spend: 0, product: sp[0], price: sp[1] });
     });
   }
   return { rows, creators, products, cohorts };
@@ -2106,7 +2106,20 @@ function reportPage() {
       <p><b>Boosts</b> are posts the brand paid to promote. We split impressions into organic and boosted, and boost return is sales from boosted posts divided by media spend.</p>
       <p><b>Cohorts</b> come from the niches creators choose on QuestCrush. Voices per cohort is our measure of message frequency.</p>
       <p><b>Where it isn't linked yet</b>, creators submit their numbers with a screenshot, and the brand marks each one as checked.</p>
-      <p class="small muted">This sample report uses made-up data for a sample brand, Noms. Live reports use the creator and brand accounts linked on QuestCrush.</p></div>`;
+      <p class="small muted">This sample report uses made-up data for a sample brand, Noms. Live reports use the creator and brand accounts linked on QuestCrush.</p></div>
+      <div class="card pad stack" style="margin-top:16px;border-style:dashed"><div class="row" style="justify-content:space-between"><h3>Future plans: measuring offline visits and sales</h3><span class="chip" style="margin:0">Coming soon</span></div>
+      <p class="small muted">Most restaurant sales happen at the counter, not online. These are the ways we plan to connect creator content to people who walk in.</p>
+      <ol style="padding-left:20px;line-height:1.6">
+        <li><b>Creator codes at the counter.</b> Each creator gets a unique code or "say this word" offer that staff key into the POS or a QuestCrush redeem page.</li>
+        <li><b>One-tap redemption.</b> Guests show the creator's post or a QR code; staff tap redeem, which logs the visit to that creator and stops reuse.</li>
+        <li><b>Table QR survey.</b> A QR code on each table asks "How did you hear about us?" with a small reward for answering.</li>
+        <li><b>Booking and delivery links.</b> Separate reservation links and delivery-app vouchers per creator, so bookings and delivery orders carry the source.</li>
+        <li><b>POS matching.</b> Daily POS exports matched to redemptions, so we can see the full check value and repeat visits.</li>
+        <li><b>Maps actions.</b> Direction requests, calls and website clicks from the restaurant's Google Business Profile, read against when creators posted.</li>
+        <li><b>Offline conversion uploads.</b> Hashed POS transactions sent to ad platforms that accept offline events, so boosted posts can be credited for store sales.</li>
+        <li><b>Area tests.</b> Run creators near one branch and not another, then compare sales lift against the branch without creators.</li>
+      </ol>
+      <p class="small muted">No single method catches every visit. Codes and redemptions undercount; area tests and Maps trends show direction, not exact counts. We plan to report each one separately and say which is which.</p></div>`;
     $view.innerHTML = `<div class="stack" style="max-width:1080px">
       <div class="card pad" style="background:var(--yellow)"><p class="small" style="font-weight:800;letter-spacing:.06em;text-transform:uppercase">Sample report · made-up data</p>
         <p style="margin-top:4px">Last ${days} days: <b>${peso(T.revenue)}</b> from <b>${fmtNum(T.orders)}</b> orders, ${changeTag(T.revenue, P.revenue)} on the ${days} days before. Creators brought ${pct(fromCreators, T.revenue).toFixed(0)}%${top ? `; the top creator was <b>${esc(top.handle)}</b> with ${peso(top.revenue)}` : ""}.</p></div>
