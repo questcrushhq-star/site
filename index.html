@@ -133,7 +133,7 @@
 <main id="view"><p class="muted">Loading…</p></main>
 <footer class="bottom">
   <span>&copy; <span id="yr">2026</span> QuestCrush</span>
-  <span><a href="#/about">About</a> · <a href="#/active/brands">Active brands</a> · <a href="#/active/creators">Active creators</a> · <a href="#/how">How it works</a> · <a href="#/pricing">Plans</a> · <a href="#/app">Get the app</a> · <a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a> · <a href="mailto:hello@questcrush.com">hello@questcrush.com</a></span>
+  <span><a href="#/about">About</a> · <a href="#/active/brands">Active brands</a> · <a href="#/active/creators">Active creators</a> · <a href="#/how">How it works</a> · <a href="#/pricing">Plans</a> · <a href="#/report">Sample report</a> · <a href="#/app">Get the app</a> · <a href="#/terms">Terms</a> · <a href="#/privacy">Privacy</a> · <a href="mailto:hello@questcrush.com">hello@questcrush.com</a></span>
 </footer>
 <div id="modal"></div>
 
@@ -250,7 +250,7 @@ function landing() {
           <a class="btn" href="#/signup/creator">I'm a creator</a>
           <a class="btn teal" href="#/signup/brand">I'm a brand</a>
         </div>
-        <p class="small muted" style="margin-top:16px">Free to join. 10 free crushes a day.</p>
+        <p class="small muted" style="margin-top:16px">Free to join. 10 free crushes a day. <a class="link" href="#/report">See a sample brand report</a></p>
       </div>
       <div class="demo-stack" aria-hidden="true">
         ${demo.map(d => `<div class="card" style="left:${d.l};top:${d.top};transform:rotate(${d.x})">
@@ -375,6 +375,7 @@ function loginPage(mode) {
   const reset = mode === "reset";
   $view.innerHTML = `<div class="auth stack">
     <h1 style="font-size:40px">${reset ? "Reset password" : "Welcome back"}</h1>
+    ${reset ? "" : `<p class="small" style="margin-top:6px">Just looking? <a class="link" href="#/report">Try the demo report</a>, no account needed.</p>`}
     ${reset ? "" : `${googleBtn("Continue with Google")}<p class="small muted" style="text-align:center;margin:0">or with email</p>`}
     <form id="f" class="stack">
       <div><label for="em">Email</label><input id="em" type="email" autocomplete="email" required></div>
@@ -1815,7 +1816,7 @@ function pricingPage() {
     <div class="card pad" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Feature</th><th>Free</th><th>Pro</th></tr></thead><tbody>
       ${row("Brand profile, matching and chat", yes, yes)}
       ${row("Live quests at a time", String(FREE_LIVE_QUESTS), "Unlimited")}
-      ${row("Ripple report (impressions, 2-sec views, engagements)", yes, yes)}
+      ${row("Ripple report (impressions, views, engagements)", yes, yes)}
       ${row("Boosting rights", yes, yes)}
       ${row("Guild quests", no, yes)}
       ${row("Organic vs media-backed report", no, yes)}
@@ -1976,8 +1977,158 @@ function appPage() {
   const go = document.getElementById("ap-go"); if (go) go.onclick = doInstall;
 }
 
+// ---------- sample cross-platform report (public demo, made-up data) ----------
+const DEMO_PLATFORMS = [["tiktok", "TikTok", "#14112e"], ["instagram", "Instagram", "#FF2E88"], ["youtube", "YouTube", "#d70015"], ["facebook", "Facebook", "#1B1464"]];
+function demoRng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+function buildDemo(days) {
+  const R = demoRng(20261219);
+  const cohorts = ["Foodies", "Date night", "Families", "Office lunch", "Students", "Budget eats", "Fitness"];
+  const first = ["luna", "kai", "mika", "jo", "ria", "ben", "tala", "nico", "ana", "leo", "sam", "ivy", "max", "zoe", "eli", "jae", "noa", "rex", "uma", "teo", "pia", "gus", "ola", "vic"];
+  const tail = [".eats", ".foodtrip", "_daily", ".finds", "cravings", ".bites", "_reviews", ".kain"];
+  const products = [["Signature Noms Burger", 395], ["Crispy Chicken Sando", 345], ["Truffle Fries", 225], ["Family Feast Bundle", 1490], ["Ube Milkshake", 185], ["Smash Burger Double", 465], ["Date Night Set for 2", 1190], ["Kids Meal", 255]];
+  const creators = first.map((f, i) => {
+    const plats = DEMO_PLATFORMS.filter((p, j) => j === i % 4 || R() < 0.35).map(p => p[0]);
+    const cs = cohorts.filter(() => R() < 0.3); if (!cs.length) cs.push(cohorts[i % cohorts.length]);
+    const pull = Math.pow(R(), 2.2) * 9 + 0.3;
+    return { handle: "@" + f + tail[i % tail.length], plats, cohorts: cs, pull, live: R() < 0.25 };
+  });
+  const rows = [];
+  for (let d = 0; d < days * 2; d++) {
+    const date = new Date(Date.UTC(2026, 11, 18) - (days * 2 - 1 - d) * 864e5);
+    const promo = [11, 12, 25].includes(date.getUTCDate()) || (date.getUTCMonth() === 11 && date.getUTCDate() >= 12) ? 1.8 : 1;
+    const growth = d >= days ? 1.18 : 1;
+    creators.forEach((c, ci) => c.plats.forEach(p => {
+      if (R() > 0.45) return;
+      const imp = Math.round(c.pull * (4000 + R() * 9000) * promo * growth * (p === "tiktok" ? 1.4 : p === "youtube" ? 0.6 : 1));
+      const boosted = R() < 0.22;
+      const paidImp = boosted ? Math.round(imp * (0.6 + R())) : 0;
+      const allImp = imp + paidImp;
+      const views = Math.round(allImp * (0.28 + R() * 0.22));
+      const eng = Math.round(views * (0.03 + R() * 0.06));
+      const clicks = Math.round(views * (0.008 + R() * 0.012));
+      const orders = Math.round(clicks * (0.04 + R() * 0.05));
+      const prod = products[Math.floor(Math.pow(R(), 1.6) * products.length)];
+      const items = orders + (R() < 0.2 ? Math.round(orders * 0.3) : 0);
+      rows.push({ d, date: date.toISOString().slice(0, 10), creator: c.handle, platform: p, source: c.live && R() < 0.3 ? "Creator vlogs" : "Creator posts", imp: allImp, paidImp, views, eng, clicks, orders, items, revenue: items * prod[1], spend: boosted ? Math.round(paidImp / 1000 * (90 + R() * 60)) : 0, product: prod[0], price: prod[1] });
+    }));
+    DEMO_PLATFORMS.forEach(([p]) => {
+      const imp = Math.round((15000 + R() * 25000) * promo * growth * (p === "facebook" ? 0.7 : 1));
+      const views = Math.round(imp * 0.3), eng = Math.round(views * 0.035), clicks = Math.round(views * 0.01), orders = Math.round(clicks * 0.05);
+      const prod = products[Math.floor(R() * 4)];
+      rows.push({ d, date: date.toISOString().slice(0, 10), creator: "@noms.ph", platform: p, source: "Brand posts", imp, paidImp: 0, views, eng, clicks, orders, items: orders, revenue: orders * prod[1], spend: 0, product: prod[0], price: prod[1] });
+      const storeOrders = Math.round((6 + R() * 10) * promo * growth);
+      const sp = products[Math.floor(R() * products.length)];
+      rows.push({ d, date: date.toISOString().slice(0, 10), creator: "", platform: p, source: "Delivery apps and Maps", imp: 0, paidImp: 0, views: 0, eng: 0, clicks: Math.round(storeOrders * 22), orders: storeOrders, items: storeOrders, revenue: storeOrders * sp[1], spend: 0, product: sp[0], price: sp[1] });
+    });
+  }
+  return { rows, creators, products, cohorts };
+}
+const peso = n => "PHP " + fmtNum(Math.round(n));
+const pct = (a, b) => b ? (a / b * 100) : 0;
+function sumRows(rs) { const t = { imp: 0, paidImp: 0, views: 0, eng: 0, clicks: 0, orders: 0, items: 0, revenue: 0, spend: 0 }; rs.forEach(r => { for (const k in t) t[k] += r[k]; }); return t; }
+function changeTag(now, before, isPts) {
+  if (!before && !isPts) return `<span class="small muted">new</span>`;
+  const v = isPts ? now - before : (now - before) / before * 100;
+  const up = v >= 0;
+  return `<span class="small" style="color:${up ? "#0a8a52" : "var(--red)"};font-weight:700">${up ? "+" : "−"}${Math.abs(v).toFixed(isPts ? 1 : 0)}${isPts ? " pts" : "%"}</span>`;
+}
+function lineChart(cur, prev, labels, w) {
+  const h = 220, pl = 44, pb = 26, pt = 10, max = Math.max(...cur, ...prev) * 1.1 || 1, n = cur.length;
+  const x = i => pl + i * (w - pl - 10) / Math.max(1, n - 1), y = v => pt + (h - pt - pb) * (1 - v / max);
+  const path = a => a.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join(" ");
+  const ticks = [0, max / 2, max].map(v => `<text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="#5f5b7a">${fmtNum(Math.round(v))}</text><line x1="${pl}" x2="${w - 10}" y1="${y(v)}" y2="${y(v)}" stroke="#e6e3f2"/>`).join("");
+  const xl = labels.map((l, i) => i % Math.ceil(n / 6) === 0 || i === n - 1 ? `<text x="${x(i)}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#5f5b7a">${l}</text>` : "").join("");
+  const dots = cur.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="7" fill="transparent"><title>${labels[i]}: ${peso(v)} (period before: ${peso(prev[i] || 0)})</title></circle>`).join("");
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Revenue by day with the period before as a dashed line">${ticks}${xl}<path d="${path(prev)}" fill="none" stroke="#b9b4d6" stroke-width="2" stroke-dasharray="5 4"/><path d="${path(cur)}" fill="none" stroke="var(--pink)" stroke-width="3"/>${dots}</svg>`;
+}
+function stackBar(parts, total) {
+  const cols = { "Brand posts": "#1B1464", "Creator posts": "#FF2E88", "Creator vlogs": "#FFB000", "Delivery apps and Maps": "#00C2B8" };
+  return `<div style="display:flex;height:22px;border-radius:999px;overflow:hidden;border:2px solid var(--navy)">${parts.map(([k, v]) => v > 0 ? `<div title="${esc(k)}: ${peso(v)} (${pct(v, total).toFixed(0)}%)" style="width:${pct(v, total)}%;background:${cols[k]}"></div>` : "").join("")}</div>`;
+}
+function reportPage() {
+  const state = { days: 28, plat: "all", tab: "overview" };
+  const all = buildDemo(28);
+  const render = () => {
+    const days = state.days;
+    const inPlat = r => state.plat === "all" || r.platform === state.plat;
+    const totalDays = 56, startCur = totalDays - days, startPrev = totalDays - days * 2;
+    const cur = all.rows.filter(r => r.d >= startCur && inPlat(r)), prev = all.rows.filter(r => r.d >= startPrev && r.d < startCur && inPlat(r));
+    const T = sumRows(cur), P = sumRows(prev);
+    const fromCreators = sumRows(cur.filter(r => r.source.startsWith("Creator"))).revenue, fromCreatorsP = sumRows(prev.filter(r => r.source.startsWith("Creator"))).revenue;
+    const byDay = (rs, start) => { const a = Array(days).fill(0); rs.forEach(r => { a[r.d - start] += r.revenue; }); return a; };
+    const labels = Array.from({ length: days }, (_, i) => { const dt = new Date(Date.UTC(2026, 11, 18) - (days - 1 - i) * 864e5); return dt.toLocaleDateString("en", { day: "numeric", month: "short", timeZone: "UTC" }); });
+    const sources = ["Brand posts", "Creator posts", "Creator vlogs", "Delivery apps and Maps"];
+    const srcTot = sources.map(s => [s, sumRows(cur.filter(r => r.source === s)).revenue]);
+    const platMix = DEMO_PLATFORMS.map(([k, name]) => { const rs = all.rows.filter(r => r.d >= startCur && r.platform === k); const t = sumRows(rs); return { k, name, t, parts: sources.map(s => [s, sumRows(rs.filter(r => r.source === s)).revenue]) }; });
+    const cMap = {}; cur.filter(r => r.creator && r.creator !== "@noms.ph").forEach(r => { const c = cMap[r.creator] || (cMap[r.creator] = { handle: r.creator, plats: new Set(), ...sumRows([]), posts: 0 }); c.plats.add(r.platform); c.posts++; for (const k of ["imp", "views", "eng", "clicks", "orders", "items", "revenue", "spend"]) c[k] += r[k]; });
+    const creators = Object.values(cMap).sort((a, b) => b.revenue - a.revenue);
+    const pMap = {}; cur.forEach(r => { const p = pMap[r.product] || (pMap[r.product] = { name: r.product, price: r.price, revenue: 0, items: 0, creatorRev: 0, clicks: 0, orders: 0 }); p.revenue += r.revenue; p.items += r.items; p.clicks += r.clicks; p.orders += r.orders; if (r.source.startsWith("Creator")) p.creatorRev += r.revenue; });
+    const prods = Object.values(pMap).sort((a, b) => b.revenue - a.revenue);
+    const pPrev = {}; prev.forEach(r => { pPrev[r.product] = (pPrev[r.product] || 0) + r.revenue; });
+    const cohortRows = all.cohorts.map(co => { const cs = all.creators.filter(c => c.cohorts.includes(co)).map(c => c.handle); const rs = cur.filter(r => cs.includes(r.creator)); const t = sumRows(rs); const voices = new Set(rs.map(r => r.creator)).size; return { co, voices, t }; }).sort((a, b) => b.voices - a.voices);
+    const top = creators[0];
+    const card = (label, value, sub, chg) => `<div class="card pad" style="padding:14px"><p class="small muted">${label}</p><p class="display" style="font-size:24px;margin-top:2px">${value}</p><p class="small muted">${sub}</p><p style="margin-top:4px">${chg}</p></div>`;
+    const tabs = [["overview", "Overview"], ["creators", "Creators"], ["content", "Content"], ["products", "Menu"], ["cohorts", "Cohorts"], ["method", "How we track"]];
+    const tbl = (head, body) => `<div style="overflow-x:auto"><table class="rt"><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+    let body = "";
+    if (state.tab === "overview") body = `
+      <div class="rgrid">
+        ${card("Revenue", peso(T.revenue), peso(T.revenue / days) + " a day", changeTag(T.revenue, P.revenue))}
+        ${card("Orders and bookings", fmtNum(T.orders), Math.round(T.orders / days) + " a day", changeTag(T.orders, P.orders))}
+        ${card("Average check", peso(T.revenue / (T.orders || 1)), (T.items / (T.orders || 1)).toFixed(2) + " items a check", changeTag(T.revenue / (T.orders || 1), P.revenue / (P.orders || 1)))}
+        ${card("Clicks to orders", pct(T.orders, T.clicks).toFixed(1) + "%", fmtNum(T.clicks) + " clicks", changeTag(pct(T.orders, T.clicks), pct(P.orders, P.clicks), true))}
+        ${card("Impressions", fmtNum(T.imp), fmtNum(T.paidImp) + " from boosts", changeTag(T.imp, P.imp))}
+        ${card("Views", fmtNum(T.views), "each platform's own count", changeTag(T.views, P.views))}
+        ${card("Engagement rate", pct(T.eng, T.views).toFixed(1) + "%", fmtNum(T.eng) + " engagements", changeTag(pct(T.eng, T.views), pct(P.eng, P.views), true))}
+        ${card("Sales from creators", pct(fromCreators, T.revenue).toFixed(0) + "%", peso(fromCreators), changeTag(pct(fromCreators, T.revenue), pct(fromCreatorsP, P.revenue), true))}
+        ${card("Boost return", T.spend ? (sumRows(cur.filter(r => r.spend)).revenue / T.spend).toFixed(1) + "x" : "—", peso(T.spend) + " media spend", changeTag(T.spend, P.spend))}
+      </div>
+      <div class="card pad" style="margin-top:16px"><h3>Revenue by day</h3><p class="small muted">This period in pink, the ${days} days before as a dashed line. Point at the line for values.</p><div id="rline" style="margin-top:8px"></div></div>
+      <div class="card pad" style="margin-top:16px"><h3>Where the revenue came from</h3>
+        ${stackBar(srcTot, T.revenue)}
+        <div class="row" style="margin-top:10px;gap:14px">${srcTot.map(([k, v], i) => `<span class="small"><span class="dot" style="background:${["#1B1464", "#FF2E88", "#FFB000", "#00C2B8"][i]}"></span>${esc(k)} <b>${peso(v)}</b> · ${pct(v, T.revenue).toFixed(0)}%</span>`).join("")}</div>
+        <h3 style="margin-top:18px">By platform</h3>
+        ${platMix.map(p => `<div style="margin-top:10px"><p class="small"><b>${p.name}</b> · ${peso(p.t.revenue)} · ${fmtNum(p.t.views)} views</p>${stackBar(p.parts, p.t.revenue)}</div>`).join("")}
+      </div>
+      <div class="card pad" style="margin-top:16px"><h3>Awareness ripple</h3><div class="two" style="margin-top:8px"><div>${rippleSvg(T.imp, T.views, T.eng, 220)}${rippleLegend(T.imp, T.views, T.eng)}</div>
+        <div><p class="small"><b>Organic</b>: ${fmtNum(T.imp - T.paidImp)} impressions</p><p class="small"><b>Boosted</b>: ${fmtNum(T.paidImp)} impressions for ${peso(T.spend)}, CPM ${T.paidImp ? peso(T.spend / T.paidImp * 1000) : "—"}</p><p class="small muted" style="margin-top:8px">Outer ring: impressions. Middle: views. Inner: engagements.</p></div></div></div>`;
+    if (state.tab === "creators") body = `<div class="card pad"><h3>Creators who sold</h3><p class="small muted">${creators.length} creators with results in the period, ranked by revenue.</p>
+      ${tbl(["#", "Creator", "Platforms", "Revenue", "Orders", "Views", "Engagement", "Media spend", "Boost return"], creators.map((c, i) => `<tr><td>${i + 1}</td><td><b>${esc(c.handle)}</b></td><td>${[...c.plats].map(p => DEMO_PLATFORMS.find(x => x[0] === p)[1]).join(", ")}</td><td>${peso(c.revenue)}</td><td>${fmtNum(c.orders)}</td><td>${fmtNum(c.views)}</td><td>${pct(c.eng, c.views).toFixed(1)}%</td><td>${c.spend ? peso(c.spend) : "—"}</td><td>${c.spend ? (c.revenue / c.spend).toFixed(1) + "x" : "—"}</td></tr>`).join(""))}</div>`;
+    if (state.tab === "content") { const posts = cur.filter(r => r.source !== "Delivery apps and Maps").sort((a, b) => b.revenue - a.revenue).slice(0, 15);
+      body = `<div class="card pad"><h3>Top posts and vlogs</h3><p class="small muted">Ranked by sales across platforms.</p>${tbl(["#", "Date", "Platform", "By", "Type", "Menu item", "Sales", "Views", "Orders", "Boosted"], posts.map((r, i) => `<tr><td>${i + 1}</td><td>${r.date}</td><td>${DEMO_PLATFORMS.find(x => x[0] === r.platform)[1]}</td><td>${esc(r.creator)}</td><td>${esc(r.source)}</td><td>${esc(r.product)}</td><td>${peso(r.revenue)}</td><td>${fmtNum(r.views)}</td><td>${r.orders}</td><td>${r.spend ? peso(r.spend) : "—"}</td></tr>`).join(""))}</div>`; }
+    if (state.tab === "products") body = `<div class="card pad"><h3>Menu items</h3><p class="small muted">What sold, at what price, and how much came through creators.</p>${tbl(["#", "Menu item", "Revenue", "Change", "Items", "Price", "From creators", "Clicks to orders"], prods.map((p, i) => `<tr><td>${i + 1}</td><td><b>${esc(p.name)}</b></td><td>${peso(p.revenue)}</td><td>${changeTag(p.revenue, pPrev[p.name] || 0)}</td><td>${fmtNum(p.items)}</td><td>PHP ${p.price}</td><td>${pct(p.creatorRev, p.revenue).toFixed(0)}%</td><td>${pct(p.orders, p.clicks).toFixed(1)}%</td></tr>`).join(""))}</div>`;
+    if (state.tab === "cohorts") body = `<div class="card pad"><h3>Voices by cohort</h3><p class="small muted">How many different creators carried the message in each audience, from the niches creators pick on their profile. Three or more voices suggests the cohort is hearing the message more than once, in different ways.</p>
+      ${tbl(["Cohort", "Voices", "Signal", "Impressions", "Views", "Engagement", "Revenue"], cohortRows.map(c => `<tr><td><b>${esc(c.co)}</b></td><td>${c.voices}</td><td>${c.voices >= 3 ? `<span class="chip pink" style="margin:0">Strong</span>` : c.voices === 2 ? `<span class="chip" style="margin:0">Building</span>` : `<span class="chip" style="margin:0">Single</span>`}</td><td>${fmtNum(c.t.imp)}</td><td>${fmtNum(c.t.views)}</td><td>${pct(c.t.eng, c.t.views).toFixed(1)}%</td><td>${peso(c.t.revenue)}</td></tr>`).join(""))}
+      <p class="small muted" style="margin-top:8px">A creator in three niches counts in each, so rows add up to more than the total. Niches are self-declared, not verified audience data.</p></div>`;
+    if (state.tab === "method") body = `<div class="card pad stack"><h3>How we track</h3>
+      <p><b>Sales, orders and bookings</b> are tied to a creator through their own promo code, booking link or delivery-app voucher, and to brand posts through Noms' own links. Orders that come straight from delivery apps or Google Maps with no code count under delivery apps and Maps. Each order is counted once.</p>
+      <p><b>Impressions, views and engagements</b> come from the creator's linked account on each platform. Views use each platform's own definition, so they are labelled by platform and not added across as if they were the same.</p>
+      <p><b>Boosts</b> are posts the brand paid to promote. We split impressions into organic and boosted, and boost return is sales from boosted posts divided by media spend.</p>
+      <p><b>Cohorts</b> come from the niches creators choose on QuestCrush. Voices per cohort is our measure of message frequency.</p>
+      <p><b>Where it isn't linked yet</b>, creators submit their numbers with a screenshot, and the brand marks each one as checked.</p>
+      <p class="small muted">This sample report uses made-up data for a sample brand, Noms. Live reports use the creator and brand accounts linked on QuestCrush.</p></div>`;
+    $view.innerHTML = `<div class="stack" style="max-width:1080px">
+      <div class="card pad" style="background:var(--yellow)"><p class="small" style="font-weight:800;letter-spacing:.06em;text-transform:uppercase">Sample report · made-up data</p>
+        <p style="margin-top:4px">Last ${days} days: <b>${peso(T.revenue)}</b> from <b>${fmtNum(T.orders)}</b> orders, ${changeTag(T.revenue, P.revenue)} on the ${days} days before. Creators brought ${pct(fromCreators, T.revenue).toFixed(0)}%${top ? `; the top creator was <b>${esc(top.handle)}</b> with ${peso(top.revenue)}` : ""}.</p></div>
+      <div class="row" style="justify-content:space-between;align-items:flex-end;gap:12px"><div><h1 style="font-size:38px">Noms</h1><p class="muted">Sample restaurant brand · TikTok, Instagram, YouTube and Facebook · to 18 Dec 2026</p></div>
+        <div class="row" style="gap:8px"><select id="rp-days">${[7, 14, 28].map(d => `<option value="${d}"${d === days ? " selected" : ""}>Last ${d} days</option>`).join("")}</select>
+        <select id="rp-plat"><option value="all">All platforms</option>${DEMO_PLATFORMS.map(([k, n]) => `<option value="${k}"${k === state.plat ? " selected" : ""}>${n}</option>`).join("")}</select></div></div>
+      <nav class="tabs rtabs">${tabs.map(([k, l]) => `<button data-rtab="${k}" class="${state.tab === k ? "on" : ""}">${l}</button>`).join("")}</nav>
+      <div>${body}</div>
+      <p class="small muted">Want this for your brand? <a class="link" href="#/signup/brand">Start free</a>, run a quest, and your report fills in from the creators you work with.</p>
+    </div>
+    <style>.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.rt{border-collapse:collapse;width:100%;font-size:13px;margin-top:10px}.rt th,.rt td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}.rt th{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase}.rtabs button.on{background:var(--navy);color:#fff}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}</style>`;
+    const lc = document.getElementById("rline"); if (lc) lc.innerHTML = lineChart(byDay(cur, startCur), byDay(prev, startPrev), labels, Math.max(320, lc.clientWidth || 700));
+    document.getElementById("rp-days").onchange = e => { state.days = +e.target.value; render(); };
+    document.getElementById("rp-plat").onchange = e => { state.plat = e.target.value; render(); };
+    document.querySelectorAll("[data-rtab]").forEach(b => b.onclick = () => { state.tab = b.dataset.rtab; render(); });
+  };
+  track("sample_report_view");
+  render();
+}
+
 // ---------- router ----------
-const PUBLIC = ["", "how", "about", "terms", "privacy", "login", "signup", "reset", "active", "pricing", "app"];
+const PUBLIC = ["", "how", "about", "terms", "privacy", "login", "signup", "reset", "active", "pricing", "app", "report"];
 const track = (name, params = {}) => { try { window.gtag && window.gtag("event", name, params); } catch {} };
 async function route() {
   stopLive(); closeModal();
@@ -1989,6 +2140,7 @@ async function route() {
     if (r === "about") return arg === "whitepaper" ? whitePaperPage() : aboutPage();
     if (r === "pricing") return pricingPage();
     if (r === "app") return appPage();
+    if (r === "report") return reportPage();
     if (r === "active") return await activePage(arg);
     if (r === "terms" || r === "privacy") return legalPage(r);
     if (!me) {
