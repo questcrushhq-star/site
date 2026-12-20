@@ -1073,6 +1073,7 @@ function aboutPage() {
     <div class="row" style="margin-top:20px;gap:10px"><h2 class="display" style="font-size:32px">AI on QuestCrush</h2><span class="badge">Coming soon</span></div>
     <div class="two" style="margin-top:0">
       <div class="card pad"><h3>AI reporting for brands</h3><p class="muted" style="margin-top:6px">A plain-language read of every ripple report: which creators and cohorts drove the views and engagement, where people dropped off between impression and view, and what to change in your next quest.</p></div>
+      <div class="card pad"><h3>AI analyst you can chat with</h3><p class="muted" style="margin-top:6px">Ask your report questions in plain words, like "which creators should we boost?" or "why did sales drop last week?", and get an answer with the numbers behind it, plus what to change next. <a class="link" href="#/report">Try it on the sample report</a>.</p></div>
       <div class="card pad"><h3>AI match recommendations</h3><p class="muted" style="margin-top:6px">Suggested creators for brands and brands for creators, based on overlapping cohorts, past partners, content style and how similar matches have performed, so your daily crushes go where they're most likely to land.</p></div>
     </div>
     <h2 class="display" style="font-size:32px;margin-top:20px">Plans</h2>
@@ -1768,6 +1769,7 @@ const PRO_FEATURES = [
   ["Guild quests", "Pitch quests directly to a guild's members."],
   ["Organic vs media-backed report", "See the ripple split between organic reach and boosted reach, with CPM."],
   ["CSV export", "Download every creator's results for your own reporting."],
+  ["AI analyst (coming soon)", "Chat with your report and ask for an analysis of any quest, creator, platform or period."],
   ["Everyone who viewed your profile", `Free brands see the latest ${FREE_VIEWERS}.`],
   ["Pro badge", "Shown on your profile and your quests, so creators know you're serious."]
 ];
@@ -1821,6 +1823,7 @@ function pricingPage() {
       ${row("Guild quests", no, yes)}
       ${row("Organic vs media-backed report", no, yes)}
       ${row("CSV export of creator results", no, yes)}
+      ${row("AI analyst: chat with your report (coming soon)", no, yes)}
       ${row("Who viewed your profile", "Latest " + FREE_VIEWERS, "Everyone")}
       ${row("Pro badge", no, yes)}
     </tbody></table></div>
@@ -1829,7 +1832,7 @@ function pricingPage() {
       <div class="card pad"><h3>Starter</h3><p class="display" style="font-size:26px;margin-top:6px">Free</p><p class="small muted">Up to ${FREE_SEATS} managed creators on your roster, with payment splits and distribution settings.</p></div>
       <div class="card pad" style="border-color:var(--teal)"><h3>Agency seats</h3><p class="display" style="font-size:26px;margin-top:6px">${AGENCY_PRICE}</p><p class="small muted">For rosters above ${FREE_SEATS}. A seat is any creator profile your agency created or manages.</p></div>
     </div>
-    <p class="small muted">The platform fee on quest payouts and the boost handling fee apply on both plans once payments launch. AI reporting and AI match recommendations are coming soon.</p>
+    <p class="small muted">The platform fee on quest payouts and the boost handling fee apply on both plans once payments launch. The AI analyst, AI reporting and AI match recommendations are coming soon. <a class="link" href="#/report">Try the analyst on the sample report</a>.</p>
     <p class="row">${me && profile && profile.role === "brand" ? (isPro() ? `<span class="chip pink">You're on Pro</span>` : `<button class="btn" data-upg="1">Upgrade to Pro</button>`) : `<a class="btn teal" href="#/signup/brand">Start free as a brand</a>`}</p>
   </div><style>.tbl{border-collapse:collapse;width:100%;font-size:14px}.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}.tbl th{font-size:12px;color:var(--muted);font-weight:700}</style>`;
   wireUpgrade();
@@ -2045,8 +2048,88 @@ function stackBar(parts, total) {
   const cols = { "Brand posts": "#1B1464", "Creator posts": "#FF2E88", "Creator vlogs": "#FFB000", "Delivery apps and Maps": "#00C2B8" };
   return `<div style="display:flex;height:22px;border-radius:999px;overflow:hidden;border:2px solid var(--navy)">${parts.map(([k, v]) => v > 0 ? `<div title="${esc(k)}: ${peso(v)} (${pct(v, total).toFixed(0)}%)" style="width:${pct(v, total)}%;background:${cols[k]}"></div>` : "").join("")}</div>`;
 }
+// ---------- AI analyst for the report (preview: answers worked out from the report's own numbers) ----------
+const ANALYST_PROMPTS = ["How did we do this period?", "Which creators should we work with again?", "Is boosting worth it?", "What should we change in the next quest?", "Which menu item is growing fastest?", "Which platform works best for us?"];
+function analystAnswer(q, X) {
+  const t = q.toLowerCase(), has = (...w) => w.some(k => t.includes(k));
+  const { T, P, days, creators, prods, pPrev, platMix, cohortRows, srcTot, srcPrev, cur, platLabel } = X;
+  const chg = (a, b) => b ? ((a - b) / b * 100) : 0, sgn = v => (v >= 0 ? "up " : "down ") + Math.abs(v).toFixed(0) + "%";
+  const li = a => `<ul style="margin:6px 0 0 18px">${a.map(x => `<li style="margin-top:3px">${x}</li>`).join("")}</ul>`;
+  const boosted = creators.filter(c => c.spend >= 500).map(c => ({ ...c, ret: c.revenue / c.spend })).sort((a, b) => b.ret - a.ret);
+  const boostRev = sumRows(cur.filter(r => r.spend)).revenue, boostRet = T.spend ? boostRev / T.spend : 0;
+  const crRev = creators.reduce((a, c) => a + c.revenue, 0);
+  const eff = creators.filter(c => c.views > 0).map(c => ({ ...c, rpv: c.revenue / c.views })).sort((a, b) => b.rpv - a.rpv);
+  const scope = `Last ${days} days${platLabel ? ", " + platLabel : ""}.`;
+  if (has("boost", "media", "spend", "roas", "paid", "ads")) {
+    if (!T.spend) return `${scope} No boosted posts in this view, so there's nothing to judge yet. Try "All platforms" or a longer period.`;
+    const best = boosted.slice(0, 3), worst = boosted.filter(c => c.ret < boostRet && !best.includes(c)).slice(-2);
+    return `${scope} You spent <b>${peso(T.spend)}</b> boosting posts, and those posts brought in <b>${peso(boostRev)}</b>, a return of <b>${boostRet.toFixed(1)}x</b>. Boosted impressions cost ${peso(T.spend / T.paidImp * 1000)} per thousand.
+      <p style="margin-top:8px"><b>Boost these creators again:</b></p>${li(best.map(c => `${esc(c.handle)}: ${c.ret.toFixed(1)}x on ${peso(c.spend)}`))}
+      ${worst.length ? `<p style="margin-top:8px"><b>Below your average, cut or test a new brief:</b></p>${li(worst.map(c => `${esc(c.handle)}: ${c.ret.toFixed(1)}x on ${peso(c.spend)}`))}` : ""}
+      <p class="small muted" style="margin-top:8px">Creators with under PHP 500 in boosts are left out, since tiny spends give misleading returns. Boost return counts every sale from a boosted post, organic share included, so it flatters boosting a little.</p>`;
+  }
+  if (has("creator", "who ", "work with", "again", "influencer", "best person", "top seller")) {
+    const top = creators.slice(0, 3), hidden = eff.filter(c => !top.some(x => x.handle === c.handle)).slice(0, 2);
+    return `${scope} ${creators.length} creators drove <b>${peso(crRev)}</b>. The top three brought ${pct(top.reduce((a, c) => a + c.revenue, 0), crRev).toFixed(0)}% of it:
+      ${li(top.map(c => `<b>${esc(c.handle)}</b>: ${peso(c.revenue)} from ${fmtNum(c.views)} views, ${pct(c.eng, c.views).toFixed(1)}% engagement`))}
+      ${hidden.length ? `<p style="margin-top:8px"><b>Worth a bigger brief:</b> ${hidden.map(c => `${esc(c.handle)} (${peso(c.rpv * 1000)} per 1,000 views)`).join(" and ")} sell more per view than most, but get less reach. More posts or a boost could pay off.</p>` : ""}`;
+  }
+  if (has("menu", "product", "item", "sell", "burger", "dish", "growing", "fastest")) {
+    const g = prods.map(p => ({ ...p, g: chg(p.revenue, pPrev[p.name] || 0) })).filter(p => pPrev[p.name]).sort((a, b) => b.g - a.g);
+    const up = g[0], down = g[g.length - 1], heavy = [...prods].sort((a, b) => pct(b.creatorRev, b.revenue) - pct(a.creatorRev, a.revenue))[0];
+    return `${scope} <b>${esc(prods[0].name)}</b> is the biggest seller at ${peso(prods[0].revenue)}.
+      ${li([up ? `Growing fastest: <b>${esc(up.name)}</b>, ${sgn(up.g)} on the period before.` : "", down && down !== up ? `Slowing: <b>${esc(down.name)}</b>, ${sgn(down.g)}.` : "", heavy ? `Most creator-driven: <b>${esc(heavy.name)}</b>, ${pct(heavy.creatorRev, heavy.revenue).toFixed(0)}% of its sales came through creators.` : ""].filter(Boolean))}
+      <p style="margin-top:8px">Put ${esc(up ? up.name : prods[0].name)} at the centre of the next brief while it has momentum.</p>`;
+  }
+  if (has("platform", "tiktok", "instagram", "youtube", "facebook", "channel")) {
+    const pm = platMix.filter(p => p.t.revenue).sort((a, b) => b.t.revenue - a.t.revenue);
+    const eff2 = [...pm].sort((a, b) => b.t.revenue / (b.t.views || 1) - a.t.revenue / (a.t.views || 1))[0];
+    return `Last ${days} days, all platforms:
+      ${li(pm.map(p => `<b>${p.name}</b>: ${peso(p.t.revenue)} · ${fmtNum(p.t.views)} views · ${pct(p.t.eng, p.t.views).toFixed(1)}% engagement`))}
+      <p style="margin-top:8px"><b>${pm[0].name}</b> brings the most money. <b>${eff2.name}</b> earns the most per view${eff2 === pm[0] ? ", so it's your clear lead platform" : ", so it may be under-used"}. Views are counted differently on each platform, so compare them within a platform, not across.</p>`;
+  }
+  if (has("cohort", "audience", "niche", "segment", "who is buying", "families", "students")) {
+    const strong = cohortRows.filter(c => c.voices >= 3), weak = cohortRows.filter(c => c.voices < 2 && c.t.revenue > 0);
+    return `${scope} ${strong.length ? `Cohorts hearing the message from three or more creators: ${strong.map(c => `<b>${esc(c.co)}</b> (${c.voices})`).join(", ")}.` : "No cohort has three or more creators yet."}
+      ${!weak.length && cohortRows.length ? (() => { const w = [...cohortRows].sort((a, b) => a.voices - b.voices)[0]; return `<p style="margin-top:8px">No real gaps. <b>${esc(w.co)}</b> has the fewest voices (${w.voices}), so add a creator there first if you want wider coverage.</p>`; })() : ""}
+      ${weak.length ? `<p style="margin-top:8px"><b>Gaps:</b> ${weak.map(c => esc(c.co)).join(", ")} ${weak.length === 1 ? "has" : "have"} only one voice. Add one or two creators from ${weak.length === 1 ? "that niche" : "those niches"} so the message lands more than once.</p>` : ""}
+      <p class="small muted" style="margin-top:8px">Cohorts come from the niches creators pick, not verified audience data.</p>`;
+  }
+  if (has("weekend", "day", "when", "timing", "schedule", "post on")) {
+    const wd = Array(7).fill(0), n = Array(7).fill(0), seen = {};
+    cur.forEach(r => { const d = new Date(r.date + "T00:00:00Z").getUTCDay(); wd[d] += r.revenue; if (!seen[r.date]) { seen[r.date] = 1; n[d]++; } });
+    const names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const avg = wd.map((v, i) => [names[i], n[i] ? v / n[i] : 0]).sort((a, b) => b[1] - a[1]);
+    return `${scope} Average revenue by day:${li(avg.map(([d, v]) => `${d}: ${peso(v)}`))}<p style="margin-top:8px"><b>${avg[0][0]}</b> and <b>${avg[1][0]}</b> are strongest. Ask creators to post a day or two before, so the content is live when people decide where to eat.</p>`;
+  }
+  if (has("next", "change", "recommend", "improve", "should we", "what to do", "advice", "plan")) {
+    const top = creators[0], up = prods.map(p => ({ ...p, g: chg(p.revenue, pPrev[p.name] || 0) })).filter(p => pPrev[p.name]).sort((a, b) => b.g - a.g)[0];
+    const gap = cohortRows.find(c => c.voices < 2 && c.t.revenue > 0), best = boosted.find(c => !top || c.handle !== top.handle);
+    const conv = pct(T.orders, T.clicks), convP = pct(P.orders, P.clicks);
+    const acts = [top ? `Re-book <b>${esc(top.handle)}</b>, your top seller at ${peso(top.revenue)}.` : "", up ? `Build the brief around <b>${esc(up.name)}</b>, ${sgn(up.g)}.` : "", best ? `Put boost money behind <b>${esc(best.handle)}</b> first (${best.ret.toFixed(1)}x return).` : "", gap ? `Add a creator for <b>${esc(gap.co)}</b>, which only one creator reached.` : "", conv < convP ? `Clicks are turning into orders less often (${conv.toFixed(1)}% vs ${convP.toFixed(1)}%). Check the landing link and promo code.` : `Keep the same link and code setup: clicks to orders held at ${conv.toFixed(1)}%.`].filter(Boolean);
+    return `${scope} ${["", "One change", "Two changes", "Three changes", "Four changes", "Five changes"][acts.length]} for the next quest:${li(acts)}`;
+  }
+  if (has("engag", "views", "impression", "reach", "awareness")) {
+    return `${scope} ${fmtNum(T.imp)} impressions became ${fmtNum(T.views)} views (${pct(T.views, T.imp).toFixed(0)}%) and ${fmtNum(T.eng)} engagements (${pct(T.eng, T.views).toFixed(1)}% of views). Impressions are ${sgn(chg(T.imp, P.imp))} and engagement rate is ${(pct(T.eng, T.views) - pct(P.eng, P.views)).toFixed(1)} pts against the period before. ${eff[0] ? `<b>${esc(eff[0].handle)}</b> turns views into sales best.` : ""}`;
+  }
+  if (has("why", "drop", "down", "fell", "grew", "up", "change", "compare", "trend", "period", "how did", "summary", "overview", "doing", "perform", "result")) {
+    const moves = srcTot.map(([k, v]) => [k, v - (srcPrev[k] || 0)]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+    return `${scope} Revenue was <b>${peso(T.revenue)}</b> from ${fmtNum(T.orders)} orders, ${sgn(chg(T.revenue, P.revenue))} on the ${days} days before.
+      <p style="margin-top:8px"><b>What moved it:</b></p>${li(moves.map(([k, v]) => `${esc(k)}: ${v >= 0 ? "+" : "−"}${peso(Math.abs(v))}`))}
+      ${li([`Average check ${peso(T.revenue / (T.orders || 1))}, ${sgn(chg(T.revenue / (T.orders || 1), P.revenue / (P.orders || 1)))}.`, `Creators brought ${pct(crRev, T.revenue).toFixed(0)}% of sales.`, T.spend ? `Boosts returned ${boostRet.toFixed(1)}x on ${peso(T.spend)}.` : ""].filter(Boolean))}`;
+  }
+  return `I can answer questions about this report: overall results and what changed, creators, boosts and media spend, menu items, platforms, cohorts, best days to post, and what to change next. Try one of the suggestions below.`;
+}
+function analystPanel(chat) {
+  return `<div class="card pad"><div class="row" style="justify-content:space-between"><h3>Ask the analyst</h3><span class="badge">Preview</span></div>
+    <p class="small muted" style="margin-top:4px">Ask about this report in plain words. The analyst works from the numbers in the period and platform you've picked above.</p>
+    <div id="an-log" class="an-log">${chat.length ? chat.map(m => `<div class="an-msg ${m.who}">${m.html}</div>`).join("") : `<div class="an-msg bot">Hi. I've read the Noms report. What would you like to know?</div>`}</div>
+    <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${ANALYST_PROMPTS.map(p => `<button class="chip an-sug" style="cursor:pointer;margin:0" data-q="${esc(p)}">${esc(p)}</button>`).join("")}</div>
+    <form id="an-form" class="row" style="gap:8px;margin-top:10px;flex-wrap:nowrap"><input id="an-in" maxlength="300" autocomplete="off" placeholder="e.g. Which creators should we boost?" style="flex:1"><button class="btn small" type="submit">Ask</button></form>
+    <p class="small muted" style="margin-top:8px">Preview: answers are worked out from this sample report's numbers. In live reports the analyst reads your own quests, creators and sales.</p></div>`;
+}
 function reportPage() {
-  const state = { days: 28, plat: "all", tab: "overview" };
+  const state = { days: 28, plat: "all", tab: "overview", chat: [] };
   const all = buildDemo(28);
   const render = () => {
     const days = state.days;
@@ -2068,7 +2151,7 @@ function reportPage() {
     const cohortRows = all.cohorts.map(co => { const cs = all.creators.filter(c => c.cohorts.includes(co)).map(c => c.handle); const rs = cur.filter(r => cs.includes(r.creator)); const t = sumRows(rs); const voices = new Set(rs.map(r => r.creator)).size; return { co, voices, t }; }).sort((a, b) => b.voices - a.voices);
     const top = creators[0];
     const card = (label, value, sub, chg) => `<div class="card pad" style="padding:14px"><p class="small muted">${label}</p><p class="display" style="font-size:24px;margin-top:2px">${value}</p><p class="small muted">${sub}</p><p style="margin-top:4px">${chg}</p></div>`;
-    const tabs = [["overview", "Overview"], ["creators", "Creators"], ["content", "Content"], ["products", "Menu"], ["cohorts", "Cohorts"], ["method", "How we track"]];
+    const tabs = [["overview", "Overview"], ["ask", "Ask the analyst"], ["creators", "Creators"], ["content", "Content"], ["products", "Menu"], ["cohorts", "Cohorts"], ["method", "How we track"]];
     const tbl = (head, body) => `<div style="overflow-x:auto"><table class="rt"><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
     let body = "";
     if (state.tab === "overview") body = `
@@ -2092,6 +2175,9 @@ function reportPage() {
       </div>
       <div class="card pad" style="margin-top:16px"><h3>Awareness ripple</h3><div class="two" style="margin-top:8px"><div>${rippleSvg(T.imp, T.views, T.eng, 220)}${rippleLegend(T.imp, T.views, T.eng)}</div>
         <div><p class="small"><b>Organic</b>: ${fmtNum(T.imp - T.paidImp)} impressions</p><p class="small"><b>Boosted</b>: ${fmtNum(T.paidImp)} impressions for ${peso(T.spend)}, CPM ${T.paidImp ? peso(T.spend / T.paidImp * 1000) : "—"}</p><p class="small muted" style="margin-top:8px">Outer ring: impressions. Middle: views. Inner: engagements.</p></div></div></div>`;
+    const srcPrev = Object.fromEntries(sources.map(s => [s, sumRows(prev.filter(r => r.source === s)).revenue]));
+    const anX = { T, P, days, creators, prods, pPrev, platMix, cohortRows, srcTot, srcPrev, cur, platLabel: state.plat === "all" ? "" : DEMO_PLATFORMS.find(x => x[0] === state.plat)[1] };
+    if (state.tab === "ask") body = analystPanel(state.chat);
     if (state.tab === "creators") body = `<div class="card pad"><h3>Creators who sold</h3><p class="small muted">${creators.length} creators with results in the period, ranked by revenue.</p>
       ${tbl(["#", "Creator", "Platforms", "Revenue", "Orders", "Views", "Engagement", "Media spend", "Boost return"], creators.map((c, i) => `<tr><td>${i + 1}</td><td><b>${esc(c.handle)}</b></td><td>${[...c.plats].map(p => DEMO_PLATFORMS.find(x => x[0] === p)[1]).join(", ")}</td><td>${peso(c.revenue)}</td><td>${fmtNum(c.orders)}</td><td>${fmtNum(c.views)}</td><td>${pct(c.eng, c.views).toFixed(1)}%</td><td>${c.spend ? peso(c.spend) : "—"}</td><td>${c.spend ? (c.revenue / c.spend).toFixed(1) + "x" : "—"}</td></tr>`).join(""))}</div>`;
     if (state.tab === "content") { const posts = cur.filter(r => r.source !== "Delivery apps and Maps").sort((a, b) => b.revenue - a.revenue).slice(0, 15);
@@ -2122,7 +2208,7 @@ function reportPage() {
       <p class="small muted">No single method catches every visit. Codes and redemptions undercount; area tests and Maps trends show direction, not exact counts. We plan to report each one separately and say which is which.</p></div>`;
     $view.innerHTML = `<div class="stack" style="max-width:1080px">
       <div class="card pad" style="background:var(--yellow)"><p class="small" style="font-weight:800;letter-spacing:.06em;text-transform:uppercase">Sample report · made-up data</p>
-        <p style="margin-top:4px">Last ${days} days: <b>${peso(T.revenue)}</b> from <b>${fmtNum(T.orders)}</b> orders, ${changeTag(T.revenue, P.revenue)} on the ${days} days before. Creators brought ${pct(fromCreators, T.revenue).toFixed(0)}%${top ? `; the top creator was <b>${esc(top.handle)}</b> with ${peso(top.revenue)}` : ""}.</p></div>
+        <p style="margin-top:4px">Last ${days} days: <b>${peso(T.revenue)}</b> from <b>${fmtNum(T.orders)}</b> orders, ${changeTag(T.revenue, P.revenue)} on the ${days} days before. Creators brought ${pct(fromCreators, T.revenue).toFixed(0)}%${top ? `; the top creator was <b>${esc(top.handle)}</b> with ${peso(top.revenue)}` : ""}.</p>${state.tab !== "ask" ? `<p style="margin-top:8px"><button class="btn small" data-rtab="ask">Ask the analyst about this report</button></p>` : ""}</div>
       <div class="row" style="justify-content:space-between;align-items:flex-end;gap:12px"><div><h1 style="font-size:38px">Noms</h1><p class="muted">Sample restaurant brand · TikTok, Instagram, YouTube and Facebook · to 18 Dec 2026</p></div>
         <div class="row" style="gap:8px"><select id="rp-days">${[7, 14, 28].map(d => `<option value="${d}"${d === days ? " selected" : ""}>Last ${d} days</option>`).join("")}</select>
         <select id="rp-plat"><option value="all">All platforms</option>${DEMO_PLATFORMS.map(([k, n]) => `<option value="${k}"${k === state.plat ? " selected" : ""}>${n}</option>`).join("")}</select></div></div>
@@ -2130,11 +2216,25 @@ function reportPage() {
       <div>${body}</div>
       <p class="small muted">Want this for your brand? <a class="link" href="#/signup/brand">Start free</a>, run a quest, and your report fills in from the creators you work with.</p>
     </div>
-    <style>.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.rt{border-collapse:collapse;width:100%;font-size:13px;margin-top:10px}.rt th,.rt td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}.rt th{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase}.rtabs button.on{background:var(--navy);color:#fff}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}</style>`;
+    <style>.rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.rt{border-collapse:collapse;width:100%;font-size:13px;margin-top:10px}.rt th,.rt td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}.rt th{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase}.rtabs button.on{background:var(--navy);color:#fff}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}.an-log{margin-top:12px;max-height:440px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px}.an-msg{max-width:88%;padding:10px 14px;border-radius:16px;font-size:14px;line-height:1.45}.an-msg.bot{background:var(--soft);border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:4px}.an-msg.me{background:var(--navy);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}.an-msg.typing{color:var(--muted)}</style>`;
     const lc = document.getElementById("rline"); if (lc) lc.innerHTML = lineChart(byDay(cur, startCur), byDay(prev, startPrev), labels, Math.max(320, lc.clientWidth || 700));
     document.getElementById("rp-days").onchange = e => { state.days = +e.target.value; render(); };
     document.getElementById("rp-plat").onchange = e => { state.plat = e.target.value; render(); };
     document.querySelectorAll("[data-rtab]").forEach(b => b.onclick = () => { state.tab = b.dataset.rtab; render(); });
+    const log = document.getElementById("an-log");
+    if (log) {
+      log.scrollTop = log.scrollHeight;
+      const ask = q => {
+        q = (q || "").trim(); if (!q) return;
+        state.chat.push({ who: "me", html: esc(q) });
+        log.insertAdjacentHTML("beforeend", `<div class="an-msg me">${esc(q)}</div><div class="an-msg bot typing">Reading the report…</div>`); log.scrollTop = log.scrollHeight;
+        document.getElementById("an-in").value = "";
+        track("analyst_question");
+        setTimeout(() => { state.chat.push({ who: "bot", html: analystAnswer(q, anX) }); if (state.tab === "ask") render(); }, 700);
+      };
+      document.getElementById("an-form").onsubmit = e => { e.preventDefault(); ask(document.getElementById("an-in").value); };
+      document.querySelectorAll(".an-sug").forEach(b => b.onclick = () => ask(b.dataset.q));
+    }
   };
   track("sample_report_view");
   render();
